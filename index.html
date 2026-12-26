@@ -537,6 +537,8 @@ tr.dropok>td{background:#3a3410!important;outline:0}
 /* ---------- pré-jogo (seleção do time) ---------- */
 .pmtop{display:flex;align-items:center;gap:14px;background:#15161e;color:#fff;border-radius:12px 12px 0 0;padding:12px 16px;flex-wrap:wrap}
 .pmtop .ic{width:52px;height:52px;border-radius:8px;display:grid;place-items:center;font-size:26px;background:#c3001b}
+/* com logo, sem o quadrado; sem logo, o quadrado com o ícone continua */
+.pmtop .ic:has(.clg,.clgu){background:none;border-radius:0;width:auto;min-width:52px;flex:none}.pmtop .ic .clg{width:52px;height:52px}.pmtop .ic .clgw{width:112px}.pmtop .ic .clgu{height:52px!important;max-width:112px!important}
 .pmtop h2{font:700 26px "Barlow Condensed",sans-serif;margin:0}.pmtop p{margin:0;color:#d4d8dd}
 .pmtop .go{background:linear-gradient(100deg,#8c0012,#c3001b 60%,#a30017);border-color:#ff3b4e;color:#fff;font:700 18px "Barlow Condensed",sans-serif;padding:12px 26px;min-width:200px;text-align:left}
 .pmtop .go:hover{filter:brightness(1.12)}.pmtop .ir{background:transparent;color:#fff;border-color:#ffffff40}
@@ -722,7 +724,7 @@ td .evb{display:inline-block;vertical-align:middle;margin-right:6px}.lrbad{font-
 @media (min-width:1100px){.cvcard.wide{grid-column:span 2}}
 @media(max-width:600px){.cvfm{display:none}.cvtab td:first-child{white-space:nowrap}}
 .cvcard>.cvhead{display:flex;align-items:center;gap:12px;padding:12px 14px 8px;background:var(--cb);border-top:4px solid var(--cc)}
-.cvcard h3{margin:0;font-size:20px}.clg{object-fit:contain;vertical-align:middle;box-sizing:border-box;flex:none}.ccard .ci:has(.clg),.dic:has(.clg),.cvico:has(.clgw),.chead .ci:has(.clgw){width:auto}.cvico img.clgw{width:83px!important;max-width:none}.cvico{font-size:30px;width:42px;text-align:center}
+.cvcard h3{margin:0;font-size:20px}.clg{object-fit:contain;vertical-align:middle;box-sizing:border-box;flex:none}.ccard .ci:has(.clg),.dic:has(.clg),.cvico:has(.clgw),.chead .ci:has(.clgw){width:auto}.cvico img.clgw{width:83px!important;max-width:none}.clgu{display:inline-block;width:auto;object-fit:contain;vertical-align:middle;flex:none}.ccard .ci:has(.clgu),.dic:has(.clgu){width:auto}.cvico:has(.clgu){width:auto;min-width:42px}.cvico img.clgu{width:auto;max-width:83px!important}.chead .ci:has(.clgu){width:auto;min-width:52px;padding:0 6px}.cvico{font-size:30px;width:42px;text-align:center}
 .cvcty{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:2px 8px;border-radius:6px;background:#ffffff66;font-size:13px}
 .cvkv{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--cb);border-top:1px solid #0000000f;font-size:14px}.cvkv span{font-weight:700;color:var(--cc)}.cvkv b{text-align:right;font-weight:600}
 .cvbody{padding:10px 14px 0;overflow-x:auto}
@@ -1073,7 +1075,7 @@ header .wrap.top{padding-left:16px;padding-right:16px}
  /* submenu de competições: rola junto com a página, não ocupa altura fixa */
  header .subnav{position:relative;z-index:6;height:0;margin:0;padding:0 10px;gap:6px;max-width:none;flex-wrap:nowrap;justify-content:flex-end;align-items:flex-start;overflow:visible}
  header .subnav button{min-height:36px;font-size:13px;margin-top:7px;background:#23252f;box-shadow:0 2px 10px #0008}header .subnav button.on{background:var(--acc)}header .subnav button.more{background:#15161e}
- main:has(>.chead)>.chead{padding:2px 230px 2px 4px;gap:10px;background:none;min-height:42px}.chead .ci{width:36px;height:36px;font-size:24px;border-radius:9px}.chead .ci img,.chead .ci svg{max-width:32px;max-height:32px}.chead p{margin:0;font-size:12.5px;line-height:1.3}
+ main:has(>.chead)>.chead{padding:2px 230px 2px 4px;gap:10px;background:none;min-height:42px}.chead .ci{width:36px;height:36px;font-size:24px;border-radius:9px}.chead .ci img,.chead .ci svg{max-width:32px;max-height:32px}.chead .ci:has(.clgu){min-width:36px}.chead .ci img.clgu{max-width:74px!important}.chead p{margin:0;font-size:12.5px;line-height:1.3}
  main .card:has(>.row [data-act=tdiv])>h2{display:none}main .card:has(>h2) >.row:has([data-act=tdiv]){margin:0 0 6px!important}
  .ctabs+div{margin-top:8px!important}
  /* respiro geral menor */
@@ -2711,7 +2713,7 @@ function ctEndD(t,p){const c=ctOf(p);return t&&t.lg&&flDef(t.lg).reg=='eu'?new D
 function pcDays(t,p){return Math.round((ctEndD(t,p)-today())/864e5)}
 function pcOk(t,p){if(!t||t.id==S.me||p.pre||p.apos!=null)return false;if(t.fa)return true;const d=pcDays(t,p);return d>0&&d<=183}
 function setWage(p,monthly){const b=Math.pow(Math.max(p.ovr-38,1),2.3)*900*(p.age<23?1.5:p.age>30?.55:1)+30000;p.wf=(monthly*12/52)/(b*.004+1500);val(p)}
-function pcChance(n,t,p){if(t.fa)return faChance(n,p);const me=ME(),cur=Math.max(1e3,mes(p)),r=n.sal/cur;let c=.22+cl((r-1)*1.3,-.5,.45)+Math.min(.2,n.luv/(cur*12)*.6);
+function pcChance(n,t,p){if(t.fa)return faChance(n,p);const me=ME(),cur=Math.max(1e3,mes(p)),r=n.sal/cur;const ws=cl((r-1)*1.3,-.5,.45),lv=n.luv/(cur*12)*.6;let c=.22+ws+Math.min(.2,lv)+/* luvas altas compensam salário menor */cl(lv-.2,0,Math.min(.15,.45-ws));
  c+=cl((sqOf(me)-sqOf(t))*.025,-.25,.15);if(t.lg&&flX(t.lg))c-=t.lg.endsWith('1')?.35:.12;if(me.d>0&&!t.x&&!t.lg&&t.d<me.d)c-=.2;
  if(p.ctd=='nao'||p.ctd=='rec')c+=.12;const mine=me.ps.filter(x=>x.pos==p.pos).map(geral).sort((a,b)=>b-a),st=mine.filter(v=>v>geral(p)).length<PXI[p.pos];c+=st?.12:-.12;
  if(p.age>=30)c+=(n.yrs-2)*.05;else if(p.age<=23&&n.yrs>=5)c-=.05;return cl(c,.02,.95)}
@@ -2780,8 +2782,15 @@ function cxDem(p,mode,t){const me=ME(),cur=Math.max(3e3,mes(p)),fair=cxFair(p),g
 function cxState(p,mode,t){S.cxn=S.cxn||{};let n=S.cxn[p.id];if(!n||n.mode!=mode){n=S.cxn[p.id]={mode,t:t.id,dem:cxDem(p,mode,t),last:null,reply:''}}return n}
 function cxOpen(p,mode,t){if(p.apos!=null)return apoMsg(p);if(mode=='rn'&&p.pre&&p.pre.ai){const x=T(p.pre.to);return msg('Pré-contrato assinado',`${p.name} já assinou pré-contrato com o ${x?x.n:'outro clube'} e sai no fim do contrato.`)}if(mode=='tr'&&t&&!p.tl&&!p.atl&&rpOf(p)-(ME().rep||50)>24&&rpOf(p)>=65)return msg('Sem interesse',`${p.name} tem reputação ${rpTxt(rpOf(p)).toLowerCase()} e não quer se transferir para um clube do tamanho do ${ME().n} agora.`);if(mode=='rn'&&rnOk(p)){const o=rnOk(p).last;UI.dlg={t:'Proposta aceita',b:`<p><b>${p.name}</b> aceitou a sua proposta de contrato nos termos abaixo.</p>${cxTermsHtml(o)}`,btn:[{l:'Assinar contrato',act:'rnsign',d:`data-id="${p.id}"`,pri:1},{l:'Cancelar',act:'close'}]};render();return}if(S.cxn&&S.cxn[p.id]&&S.cxn[p.id].ok)return msg('Proposta aceita',`${p.name} já aceitou a sua proposta. Assine ou recuse pelo e-mail.`);if(cxWait(p.id))return msg('Aguardando resposta',`${p.name} ainda está analisando a sua proposta de contrato. A resposta chega por e-mail.`);const n=cxState(p,mode,t),d=n.dem,me=ME(),base={sal:mode=='rn'?mes(p):Math.max(mes(p),Math.round(d.sal*.85/1e3)*1e3),luv:0,ag:r4(Math.max(1e4,d.ag*.7)),yrs:cl(3,d.ymin,d.ymax),role:d.role,bon:[],cl:[]};
  UI.cx={mode,pid:p.id,t:t.id,...JSON.parse(JSON.stringify(n.last||base)),base,tab:'cur',menu:null,rep:0,view:0};UI.pact=null;render()}
+/* luvas no lugar de salário: o que passa das luvas pedidas cobre a diferença de um salário menor, dividido pelos meses de contrato.
+   Dinheiro na mão vale 20% a mais para o jogador, mas as luvas cobrem no máximo 30% do salário que ele pede */
+const CXLV=1.2,CXLM=.3;
+function cxCov(o,d){return Math.min(d.sal*CXLM,Math.max(0,o.luv-d.luv)*CXLV/(o.yrs*12))}
+function cxMin(o,d){return Math.min(d.sal,Math.ceil((d.sal-cxCov(o,d))/1e3)*1e3)}
+/* a proposta como o jogador a enxerga: a parte das luvas usada para cobrir o salário conta como salário */
+function cxSee(o,d){const c=Math.min(Math.max(0,d.sal-o.sal),cxCov(o,d));return c?{...o,sal:o.sal+c,luv:o.luv-c*o.yrs*12/CXLV}:o}
 /* condições que o jogador aceita com certeza: as exigências dele, mantendo os bônus e o prazo oferecidos quando servem */
-function cxWant(o,d){return{sal:d.sal,luv:d.luv,ag:d.ag,role:d.role,yrs:cl(o.yrs,d.ymin,d.ymax),bon:(o.bon||[]).map(b=>({...b})),cl:[...(o.cl||[]).filter(x=>!d.cl.some(z=>z.k==x.k)),...d.cl].map(x=>({...x}))}}
+function cxWant(o,d){const yrs=cl(o.yrs,d.ymin,d.ymax),lv=o.luv>d.luv&&o.sal<d.sal;return{sal:lv?Math.min(d.sal,Math.max(o.sal,cxMin({...o,yrs},d))):d.sal,luv:lv?o.luv:d.luv,ag:d.ag,role:d.role,yrs,bon:(o.bon||[]).map(b=>({...b})),cl:[...(o.cl||[]).filter(x=>!d.cl.some(z=>z.k==x.k)),...d.cl].map(x=>({...x}))}}
 /* tentativas de contrato: o jogador ouve de 3 a 5 propostas, conforme a personalidade; depois encerra */
 function cxTry(n){if(n.max==null){n.max=cl(n.dem.pat0,3,5);n.tr=n.max}return n.tr}
 function cxMails(pid,txt){(S.mail||[]).forEach(m=>{if(!m.done&&m.d&&m.d.cr&&m.d.pid==pid)m.done=txt})}
@@ -2791,15 +2800,15 @@ const CXPLAY={chave:.92,tit:.8,rot:.5,res:.2,jov:.3},CXGOL={ATA:.45,MEI:.18,DEF:
 function cxEq(o,p){const Y=o.yrs*12,sh=CXPLAY[o.role]||.5;let v=o.sal+o.luv/Y+o.ag/Y*.5;
  o.bon.forEach(b=>{if(b.k=='jogo')v+=b.v*4.2*sh;if(b.k=='gol')v+=b.v*4.2*sh*(CXGOL[p.pos]||0);if(b.k=='tit')v+=b.v*.1/12});
  o.cl.forEach(c=>{if(c.k=='venda')v+=c.n/100*p.val*.2/Y;if(c.k=='aum')v+=o.sal*c.n/100*(o.yrs-1)/2;if(c.k=='mul'&&c.v<=p.val*2)v+=o.sal*.05});return v}
-function cxIssues(o,p,d){const out=[];if(o.sal<d.sal*.97)out.push(['sal',`O salário está abaixo do que ele espera.`]);
+function cxIssues(o,p,d){const out=[];if(cxSee(o,d).sal<d.sal*.97)out.push(['sal',o.sal<d.sal*(1-CXLM)?'O salário está muito abaixo do que ele espera, e nem luvas maiores compensam.':'O salário está abaixo do que ele espera. Luvas maiores podem compensar a diferença.']);
  if(CXRI[o.role]>CXRI[d.role])out.push(['role',`Ele quer ser tratado como ${cxRoleN(d.role).toLowerCase()}, não como ${cxRoleN(o.role).toLowerCase()}.`]);
  if(o.yrs<d.ymin||o.yrs>d.ymax)out.push(['yrs',d.ymin==d.ymax?`Ele só aceita um contrato de ${d.ymin} temporada${d.ymin>1?'s':''}.`:`Ele quer um contrato de ${d.ymin} a ${d.ymax} temporadas.`]);
  d.cl.forEach(c=>{if(!o.cl.some(x=>x.k==c.k&&(x.n||0)>=c.n*.8))out.push(['cl',`Ele exige ${CXCL[c.k][0].toLowerCase()} de pelo menos ${c.n}%.`])});
  if(d.lock.includes('luv')&&o.luv<d.luv*.85)out.push(['luv','As luvas estão abaixo do que pedimos.']);
  if(o.ag<d.ag*.6)out.push(['ag','A minha comissão está muito baixa.']);return out}
-function cxScore(o,p,d){let r=cxEq(o,p)/(d.sal+d.luv/(o.yrs*12)+d.ag/(o.yrs*12)*.5);const dr=CXRI[o.role]-CXRI[d.role];r-=dr>0?.12*dr:.04*dr;
+function cxScore(o,p,d){const e=cxSee(o,d);if(o.sal<d.sal*(1-CXLM)&&e.luv>d.luv)e.luv=d.luv;let r=cxEq(e,p)/(d.sal+d.luv/(o.yrs*12)+d.ag/(o.yrs*12)*.5);const dr=CXRI[o.role]-CXRI[d.role];r-=dr>0?.12*dr:.04*dr;
  if(o.yrs<d.ymin)r-=.08*(d.ymin-o.yrs);if(o.yrs>d.ymax)r-=.08*(o.yrs-d.ymax);
- d.cl.forEach(c=>{if(!o.cl.some(x=>x.k==c.k&&(x.n||0)>=c.n*.8))r-=.06});if(d.lock.includes('luv')&&o.luv<d.luv*.85)r-=.06;if(o.sal<d.sal*.9)r-=.1;if(o.ag<d.ag*.6)r-=.06;return r}
+ d.cl.forEach(c=>{if(!o.cl.some(x=>x.k==c.k&&(x.n||0)>=c.n*.8))r-=.06});if(d.lock.includes('luv')&&o.luv<d.luv*.85)r-=.06;if(e.sal<d.sal*.9)r-=.1;if(o.sal<d.sal*(1-CXLM))r-=(1-CXLM-o.sal/d.sal)*1.5;if(o.ag<d.ag*.6)r-=.06;return r}
 function cxInterest(p,c){const me=ME(),t=T(c.t),v=c.mode=='rn'?.6+(CXRI[cxRoleExp(p)]<=1?.15:0)-(ctOf(p)-S.season<=0?.1:0):.5+(sqOf(me)-sqOf(t))*.04+(me.d<t.d?.15:me.d>t.d?-.2:0);
  return v>=.8?'Extremamente interessado':v>=.6?'Muito interessado':v>=.4?'Interessado':'Pouco interessado'}
 function cxRec(p){const me=ME(),mine=me.ps.filter(x=>x.pos==p.pos&&x.id!=p.id).map(geral).sort((a,b)=>b-a),ref=mine.slice(0,PXI[p.pos]).reduce((q,v)=>q+v,0)/Math.max(1,Math.min(mine.length,PXI[p.pos]))||60;
@@ -2877,7 +2886,7 @@ function cxWin(){const c=UI.cx,p=cxP(c);if(!p){UI.cx=null;return''}const me=ME()
    <div><label>Data de transferência</label><span class="cxfix">${c.mode=='rn'?'Renovação':wd?'Abertura da janela':'Imediata'}</span><span class="mute">${c.mode=='rn'?'Vale a partir de hoje':wd?fd2(wd):fd2(today().getTime())}</span></div>
    <div><label>Duração do contrato ${cxLk(d.ymin==d.ymax)}</label><span class="cxyr"><b><span>Até</span> ${S.season+c.yrs}</b><button data-act="cxst" data-k="yrs" data-v="-1" aria-label="Menos tempo">‹</button><button data-act="cxst" data-k="yrs" data-v="1" aria-label="Mais tempo">›</button></span><span class="mute">${c.yrs} temporada${c.yrs>1?'s':''}</span></div></div>
   <div class="cxmid"><div class="cxbox"><div class="cxf"><label>Salário mensal ${cxLk(d.lock.includes('sal'))}</label>${cxStp('sal',money(c.sal))}<span class="mute"><span>Limite recomendado pela diretoria:</span> <b>${money(Math.max(0,lim-folha(me)+curW))}</b><span>/mês</span></span></div>
-    <div class="cxf"><label>Luvas ${cxLk(d.lock.includes('luv'))}</label>${cxStp('luv',money(c.luv))}</div>
+    <div class="cxf"><label>Luvas ${cxLk(d.lock.includes('luv'))}</label>${cxStp('luv',money(c.luv))}<span class="mute">${cxMin(o,d)<d.sal?`<span>Com estas luvas, ele pode aceitar um salário a partir de</span> <b>${money(cxMin(o,d))}</b><span>/mês</span>`:'<span>Luvas mais altas ajudam ele a aceitar um salário menor.</span>'}</span></div>
     <div class="cxf"><label>Comissão do empresário ${cxLk(0)}</label>${cxStp('ag',money(c.ag))}</div></div>
    <div class="cxbox"><div class="cxbh"><h4>Bônus e cláusulas</h4><span class="sp"></span><button data-act="cxmenu" data-k="bon">＋ Adicionar bônus ▾</button><button data-act="cxmenu" data-k="cl">＋ Adicionar cláusula ▾</button></div>${menu('bon')}${menu('cl')}
     ${c.cl.map((x,i)=>`<div class="cxrow">${cxLk(d.cl.some(z=>z.k==x.k))}<span class="nglab">${CXCL[x.k][0]}<small>${CXCL[x.k][1]}</small></span><span class="sp"></span>${cxStp('cl',x.k=='mul'?money(x.v):x.n+'%',0,i)}<button class="ngx" data-act="cxdel" data-g="cl" data-i="${i}" aria-label="Remover">✕</button></div>`).join('')}
@@ -6193,7 +6202,7 @@ const faCty=t=>isBR(t)||!t.cty?'BRA':t.cty;
 function faAdd(p,t,why){if(t.id==S.me&&!S.jl)mvPut(p,why||'fim',0);rpOf(p);const n=natOf(p,t);if(n!='EST')p.pn=n;['pre','ctd','ctq','tl','ll','atl','all','sn','lo','ln','crole','cb','pcl','trn','so','rb','ad'].forEach(k=>delete p[k]);p.fa=[t.id,t.n,today().getTime(),faCty(t)];p.ct=S.season;faT().ps.push(p)}
 /* quer jogar no seu clube? a exigência cai com o tempo sem contrato */
 function faWant(p){const m=(today().getTime()-p.fa[2])/(30*864e5),r=rpOf(p);return r<62||r-(ME().rep||50)<=8+Math.min(18,m*1.5)}
-function faChance(n,p){const me=ME(),r=n.sal/Math.max(1e3,mes(p)),mt=(today().getTime()-p.fa[2])/(30*864e5);let c=.5+cl((r-1)*1.6,-.6,.35)+Math.min(.18,n.luv/(Math.max(1e3,mes(p))*12)*.5)+Math.min(.12,mt*.015);
+function faChance(n,p){const me=ME(),r=n.sal/Math.max(1e3,mes(p)),mt=(today().getTime()-p.fa[2])/(30*864e5);const ws=cl((r-1)*1.6,-.6,.35),lv=n.luv/(Math.max(1e3,mes(p))*12)*.5;let c=.5+ws+Math.min(.18,lv)+cl(lv-.18,0,Math.min(.15,.35-ws))+Math.min(.12,mt*.015);
  c+=cl((sqOf(me)-geral(p))*.02,-.25,.12);const st=me.ps.filter(x=>x.pos==p.pos&&geral(x)>geral(p)).length<PXI[p.pos];c+=st?.08:-.1;
  if(p.age>=30)c+=(n.yrs-2)*.05;return cl(c,.02,.95)}
 function faOut(p){const i=(S.fa||[]).indexOf(p);if(i>=0)S.fa.splice(i,1)}
@@ -7441,15 +7450,16 @@ async function i18nLoad(lang){if(lang=='pt-BR'||!LANG_READY.includes(lang)){I18N
  catch(e){I18N.dict=null;I18N.lang='pt-BR';return false}finally{I18N.busy=0;i18nLoading(0)}}
 /* ---------- versão de teste e notas de atualização ----------
    Ao mudar GVER, quem abrir o jogo vê a janela de novidades com as notas da versão. */
-const GVER='0.9.39';/* só muda quando o jogo sobe para os testadores (release.py) */
-const GBLD=2026122619;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
+const GVER='0.9.40';/* só muda quando o jogo sobe para os testadores (release.py) */
+const GBLD=2026122622;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
 /* ao abrir pelo link: se o navegador entregou uma cópia guardada de uma versão anterior, busca a atual na hora.
    O ?v= muda o endereço, e um endereço novo nunca vem do cache do navegador nem do servidor. */
 (function(){try{if(window.top!==window)return;const u=new URL(location.href),pv=u.searchParams.get('v');
  if(pv&&pv==GVER){u.searchParams.delete('v');history.replaceState(history.state,'',u.toString())}
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j.v&&String(j.v).replace(/[^\w.-]/g,'');
   if(!v||v==GVER||pv==v||(typeof S!=='undefined'&&S&&!S.welcome))return;const n=new URL(location.href);n.searchParams.set('v',v);location.replace(n.toString())}).catch(()=>{})}catch(e){}})();
-const GNOTES=[{v:'0.9.39',d:'26/12/2026',l:['Elencos atualizados com as transferências do fim do ano, com os empréstimos marcados. Vale só para carreiras novas.','Partida: em Personalizar tela, os painéis também podem ficar do lado direito, e dá para diminuir o campo. O aviso de gol agora acompanha o tamanho dele.','Camisas: dois jogadores do mesmo elenco não usam mais o mesmo número. Quem chega com um número ocupado recebe outro livre. Vale também para as carreiras salvas.','Patrocínios revisados por clube, com os valores por mês e por ano nas finanças. Vale também para as carreiras salvas.','Jogos salvos: aviso de que limpar os dados do navegador apaga as carreiras, e mensagens mais claras quando a exportação falha.']},
+const GNOTES=[{v:'0.9.40',d:'26/12/2026',l:['Contratos: luvas acima do que o jogador pede agora compensam um salário até 30% menor, em compras e renovações. A janela de contrato mostra a partir de quanto ele pode aceitar.','Pré-contratos e jogadores sem clube: luvas altas também pesam mais quando o salário oferecido é baixo.','Logos das competições: aparecem inteiros antes da partida, sem cobrir o nome do jogo. Os logos importados em Editar também se ajustam, mesmo os largos.']},
+ {v:'0.9.39',d:'26/12/2026',l:['Elencos atualizados com as transferências do fim do ano, com os empréstimos marcados. Vale só para carreiras novas.','Partida: em Personalizar tela, os painéis também podem ficar do lado direito, e dá para diminuir o campo. O aviso de gol agora acompanha o tamanho dele.','Camisas: dois jogadores do mesmo elenco não usam mais o mesmo número. Quem chega com um número ocupado recebe outro livre. Vale também para as carreiras salvas.','Patrocínios revisados por clube, com os valores por mês e por ano nas finanças. Vale também para as carreiras salvas.','Jogos salvos: aviso de que limpar os dados do navegador apaga as carreiras, e mensagens mais claras quando a exportação falha.']},
  {v:'0.9.38',d:'26/12/2026',l:['Aposentadoria anunciada: em junho, os jogadores que vão parar no fim da temporada anunciam a decisão. Eles aparecem com a etiqueta Vai se aposentar no elenco, no mercado e na ficha, e ninguém pode comprar, emprestar ou renovar com eles. Reforços acertados não somem mais na virada do ano. Vale também para as carreiras salvas.','Cansaço mais realista: com dois jogos por semana, o desgaste não acumula mais sem fim e a condição física volta mais rápido entre os jogos. A recuperação diária subiu um ponto nos três tipos de treino. O goleiro não fica mais preso em 60% de condição. A pressão alta continua cansando bem mais.']},
  {v:'0.9.37',d:'26/12/2026',l:['Escudos dos 20 clubes da Premier League.','Logos de 18 competições: Brasileirão (Séries A, B e C), Copa do Brasil, Supercopa, Carioca, Paulistão, Libertadores, Recopa, Intercontinental, competições da UEFA e ligas da Europa.','Escudos de todos os clubes da primeira divisão da Argentina, Espanha, Itália, Alemanha, França e Portugal.','Contratações acertadas com a janela fechada e pré-contratos: jogadores com 35 anos ou mais podiam se aposentar na virada do ano e nunca se apresentar. Corrigido, vale também para as carreiras salvas.','Jogadores emprestados a outros clubes agora podem renovar o contrato, pela aba Contratos ou pela ficha, sem interromper o empréstimo.','Renovação aceita e ainda não assinada: a aba Contratos ganhou o botão Assinar contrato, a diretoria avisa quando o prazo está acabando e outros clubes não procuram mais o jogador.']},
  {v:'0.9.36',d:'26/12/2026',l:['Mercado, Movimentações: nova aba Meu clube com todas as chegadas e saídas do seu time, com data, tipo e valor. Dá para filtrar por temporada, chegadas, saídas e empréstimos.','Os negócios do seu clube agora também aparecem na lista geral de movimentações do mercado.']},
@@ -7511,11 +7521,17 @@ const inrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const imgKC=t=>'c:'+(t.lg?(t.cty||t.lg.slice(0,3)):(t.cty||'BRA'))+':'+inrm(t.n),imgKP=p=>'p:'+inrm(p.name),imgKPc=(n,c)=>'p:'+inrm(n)+'@'+inrm(c),imgPU=(p,t)=>p&&((t&&IMGU[imgKPc(p.name,t.n)])||IMGU['p:'+inrm(p.name)]||IMGU['p:'+inrm(p.name)+':'+((S?.season||2027)-(p.age||0))])||null,imgKL=c=>'l:'+c;
 const imgU=k=>IMGU[k]||null;
 function imgDB(){if(IMGDB)return IMGDB;IMGDB=new Promise((ok,no)=>{try{const r=indexedDB.open('ascend-img',1);r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});return IMGDB}
-async function imgLoad(){try{const db=await imgDB();await new Promise((ok,no)=>{const tx=db.transaction('i'),st=tx.objectStore('i'),rq=st.openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){try{IMGU[c.key]=URL.createObjectURL(c.value)}catch(e){}c.continue()}else ok()};rq.onerror=()=>no(rq.error)});if(Object.keys(IMGU).length)render()}catch(e){}}
+async function imgLoad(){try{const db=await imgDB();await new Promise((ok,no)=>{const tx=db.transaction('i'),st=tx.objectStore('i'),rq=st.openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){try{IMGU[c.key]=URL.createObjectURL(c.value)}catch(e){}c.continue()}else ok()};rq.onerror=()=>no(rq.error)});if(Object.keys(IMGU).length)render();lgOld()}catch(e){}}
 async function imgPut(k,b){try{navigator.storage?.persist?.()}catch(e){}/* pede ao navegador para não apagar os dados sozinho quando faltar espaço */const db=await imgDB();await new Promise((ok,no)=>{const tx=db.transaction('i','readwrite');tx.objectStore('i').put(b,k);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});if(IMGU[k])try{URL.revokeObjectURL(IMGU[k])}catch(e){}IMGU[k]=URL.createObjectURL(b)}
 async function imgDel(k){const db=await imgDB();await new Promise((ok,no)=>{const tx=db.transaction('i','readwrite');k==null?tx.objectStore('i').clear():tx.objectStore('i').delete(k);tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});(k==null?Object.keys(IMGU):[k]).forEach(x=>{try{URL.revokeObjectURL(IMGU[x])}catch(e){}delete IMGU[x]})}
-/* padrão do jogo: escudos e logos 160×160 (proporção mantida, fundo transparente); fotos 236×295 (retrato 4:5, recortada pelo centro, puxando para o alto) */
-function imgProc(file,kind){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const P=kind=='p',W=P?236:160,H=P?295:160,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.imageSmoothingQuality='high';
+/* logo de competição: tira as margens transparentes e guarda na proporção dele (até 160 de altura e 368 de largura), para um logo largo não ficar pequeno */
+function lgFit(im){const W0=im.naturalWidth||im.width||320,H0=im.naturalHeight||im.height||320,q=Math.min(1,800/Math.max(W0,H0)),w=Math.max(1,Math.round(W0*q)),h=Math.max(1,Math.round(H0*q)),mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;const x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';return[c,x]};
+ const[c0,x0]=mk(w,h);x0.drawImage(im,0,0,w,h);const D=x0.getImageData(0,0,w,h).data;let l=w,t=h,r=-1,b=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(D[(y*w+x)*4+3]>12){if(x<l)l=x;if(x>r)r=x;if(y<t)t=y;if(y>b)b=y}
+ if(r<0){l=t=0;r=w-1;b=h-1}const cw=r-l+1,ch=b-t+1,k=Math.min(160/ch,368/cw,Math.max(1,160/Math.max(cw,ch))),[c1,x1]=mk(Math.max(1,Math.round(cw*k)),Math.max(1,Math.round(ch*k)));x1.drawImage(c0,l,t,cw,ch,0,0,c1.width,c1.height);return{cv:c1,trim:cw<w-2||ch<h-2}}
+/* logos importados antes desta mudança: tira as margens uma vez */
+async function lgOld(){let n=0;for(const k of Object.keys(IMGU).filter(k=>k.startsWith('l:')))try{const im=new Image();im.src=IMGU[k];await im.decode();const f=lgFit(im);if(!f.trim)continue;const b=await new Promise(o=>f.cv.toBlob(o,'image/webp',.92));if(b){await imgPut(k,b);n++}}catch(e){}if(n)render()}
+/* padrão do jogo: escudos 160×160 (proporção mantida, fundo transparente); fotos 236×295 (retrato 4:5, recortada pelo centro, puxando para o alto) */
+function imgProc(file,kind){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{if(kind=='l'){const f=lgFit(im);URL.revokeObjectURL(u);f.cv.toBlob(b=>b?ok(b):no(new Error('blob')),'image/webp',.92);return}const P=kind=='p',W=P?236:160,H=P?295:160,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.imageSmoothingQuality='high';
   if(P){const s=Math.max(W/im.width,H/im.height),w=im.width*s,hh=im.height*s;x.drawImage(im,(W-w)/2,Math.min(0,(H-hh)*.2),w,hh)}else{const s=Math.min(W/im.width,H/im.height),w=im.width*s,hh=im.height*s;x.drawImage(im,(W-w)/2,(H-hh)/2,w,hh)}
   URL.revokeObjectURL(u);cv.toBlob(b=>b?ok(b):no(new Error('blob')),'image/webp',.9)}catch(e){no(e)}};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u})}
 /* competições: código → nomes aceitos no arquivo */
@@ -7558,7 +7574,7 @@ function imgList(){const out=['DYNAST Football · nomes para importar imagens','
  UI.imgTxt=out.join('\n');UI.dlg={t:'Lista de nomes',cls:'gcfgdlg',b:`<p class="mute">Copie a lista e use os nomes nos seus arquivos.</p><textarea class="imgtxt" readonly>${UI.imgTxt.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,btn:[{l:'Copiar',act:'imgcopy',pri:1},{l:'Voltar',act:'gimg'}]}}
 const imgPad=()=>`<ul class="imgpad"><li><b>Escudos:</b> pasta <code>escudos</code> (ou arquivo começando com <code>escudo - </code>) e o nome do clube como no jogo: <code>escudos/Flamengo.png</code>. Quadrado, fundo transparente, 160×160 ou maior.</li>
  <li><b>Fotos:</b> pasta <code>jogadores</code> (ou <code>jogador - </code>) e o nome do jogador: <code>jogadores/Pedro (Flamengo).png</code>. O clube entre parênteses só é preciso quando há outro jogador com o mesmo nome. Retrato 4:5, 236×295 ou maior.</li>
- <li><b>Logos:</b> pasta <code>ligas</code> (ou <code>liga - </code>) e o nome ou código da competição: <code>ligas/Série A.png</code>, <code>ligas/Libertadores.png</code>, <code>ligas/ENG1.png</code>. Quadrado, fundo transparente.</li>
+ <li><b>Logos:</b> pasta <code>ligas</code> (ou <code>liga - </code>) e o nome ou código da competição: <code>ligas/Série A.png</code>, <code>ligas/Libertadores.png</code>, <code>ligas/ENG1.png</code>. Quadrado ou largo, fundo transparente.</li>
  <li>PNG, JPG ou WEBP. Maiúsculas e acentos não importam. As imagens são ajustadas ao tamanho do jogo na importação.</li></ul>`;
 function imgDlg(){const ks=Object.keys(IMGU),n=p=>ks.filter(k=>k.startsWith(p)).length;
  UI.dlg={t:'Imagens personalizadas',cls:'gcfgdlg',b:`<p>Importe suas próprias imagens para os <b>escudos dos clubes</b>, as <b>fotos dos jogadores</b> e os <b>logos das competições</b>. Elas ficam guardadas só neste navegador e valem para todas as carreiras.</p>
@@ -7571,7 +7587,7 @@ const lgK=(c,d)=>c=='L'?'L'+(d??S.tdiv):c=='EST'&&S.cx?.EST?'EST:'+S.cx.EST.uf:c
 /* logos das competições que já vêm com o jogo (pasta comp). "-s" é a versão só com o símbolo, para tamanhos pequenos. O logo importado no Editar tem prioridade */
 const CLG={"L0":"l0","L1":"l1","L2":"l2","P":"l1","SC":"l2","C":"cdb","SUP":"sup","EST:RJ":"rj","EST:SP":"sp","ENG1":"eng1","ENG2":"eng2","GER1":"ger","ITA1":"ita","ESP1":"esp","LIB":"lib","REC":"rec","INT":"int","UCL":"ucl","UECL":"uecl","UEL":"uel"},CLGS=new Set(["cdb","esp","ger","ita","l0","l1","l2","lib","rec","sup","ucl","uecl","uel"]);
 function cLogoD(k,z){const f=CLG[k];if(!f)return'';const w=(f=='rj'||f=='sp')&&z<=40;return`<img class="clg${w?' clgw':''}" src="comp/${f}${z<=40&&CLGS.has(f)?'-s':''}.webp?v=2" width="${w?Math.round(z*2.3):z}" height="${z}" alt="" style="padding:${w?0:z>40?'3px':'1px'}">`}
-function cLogo(k,fb,z=40){const u=imgU(imgKL(k));return u?`<img src="${u}" width="${z}" height="${z}" alt="" style="object-fit:contain;vertical-align:middle">`:cLogoD(k,z)||fb}
+function cLogo(k,fb,z=40){const u=imgU(imgKL(k));return u?`<img class="clgu" src="${u}" alt="" style="height:${z}px;max-width:${Math.round(z*2.3)}px">`:cLogoD(k,z)||fb}
 /* logo importado a partir dos atributos do botão da competição (data-c, data-d, data-uf, data-l) */
 function aLogo(at,fb,z){const g=n=>(String(at).match(new RegExp('data-'+n+'="([^"]*)"'))||[])[1],a=g('act');if(a=='flopen'||a=='euopen')return cLogo(g('l'),fb,z);if(a!='comp')return fb;const c=g('c'),uf=g('uf');return cLogo(c=='EST'&&uf?'EST:'+uf:lgK(c=='SC'?'L':c,c=='SC'?2:g('d')),fb,z)}
 /* =================== MUNDO DINÂMICO ===================
