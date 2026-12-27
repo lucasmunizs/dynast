@@ -1905,6 +1905,13 @@ function xgShot(air,pos){const w={...Object.fromEntries(Object.entries(XGT).map(
  let r=Math.random()*Object.values(w).reduce((a,b)=>a+b,0),t='box';for(const k in w){r-=w[k];if(r<=0){t=k;break}}const[,a,b]=XGT[t];return{t,xg:Math.round((a+Math.random()*(b-a))*100)/100,bc:t=='big'}}
 /* expulsão: o jogador sai de campo (não finaliza, não dá passe, não leva outro cartão) e o time perde força */
 const RDF={att:.75,mid:.82,def:.75};
+/* cada expulso a mais pesa de verdade: a perda de força acima satura já no primeiro, então a diferença de jogadores em campo entra à parte (eF).
+   Menos de sete em campo (quinto expulso): a partida acaba na hora e o time perde por 3 a 0, ou pelo placar do momento se já for pior. */
+const RDX={att:0.3,mid:0.25,fin:0.15,b:0.4};
+function woAt(c){for(let k=0;k<2;k++){const l=c.ev.filter(e=>e.k=='red'&&e.s==k);if(l.length>=5)return{s:k,m:l[4].m,ad:l[4].ad||0}}return null}
+function woFix(c){const w=c.wo;if(!w||w.f)return;w.f=1;const k=w.s;if(c.sc[1-k]-c.sc[k]<3){c.sc[k]=0;c.sc[1-k]=3}}
+const woNow=L=>{const w=L.c.wo;return!!w&&eKey(w.m,w.ad)<=eKey(L.min,L.ad||0)};
+const woTx=c=>`<span>O ${c.s[c.wo.s].t.n} ficou com menos de sete jogadores em campo e perde a partida.</span> <span>Placar oficial:</span> <b>${c.sc[0]} x ${c.sc[1]}</b>`;
 function redOut(c,k,id){const st=c.s[k].st;c.s[k].st={...st,a:st.a.filter(z=>z.p.id!=id),att:st.att*RDF.att,mid:st.mid*RDF.mid,def:st.def*RDF.def}}
 /* ---------- motor da partida: cada lance é disputado em campo ----------
    Quem está com a bola passa, conduz, dribla, lança em profundidade, cruza ou chuta; o adversário mais próximo tenta desarmar,
@@ -1950,7 +1957,8 @@ function eF(c,k){const A=c.s[k],B=c.s[1-k],a=A.st,b=B.st,hb=sd=>sd.home?4*((sd.s
  /* diferenças muito grandes são amortecidas: o favorito continua favorito, mas o time pequeno compete */const sat=v=>EK.sat*Math.tanh(v/EK.sat),dA=sat(aa*fk-bd*fo),rM=Math.exp(sat(Math.log((am*fk)/(bm*fo))*40)/40);
  /* jogo decidido: quem abre 2 gols ou mais administra (menos pressa e menos chute) e o adversário se fecha. Isso segura as goleadas sem mudar quem vence */
  const ld=cl(c.sc[k]-c.sc[1-k],0,6),dp=EK.ld[ld];
- return{mid:Math.pow(rM,EK.pm)*hm,att:Math.exp(dA*EK.pa/31)*hm*Math.sqrt(dp),fin:dp*Math.exp(dA/EK.kf)*Math.exp(EK.hf*((A.home?1:0)-(B.home?1:0)))}}
+ const nd=(a.a||[]).length-(b.a||[]).length,rx=nd?Math.sign(nd)*(Math.abs(nd)-1+RDX.b):0;
+ return{mid:Math.pow(rM,EK.pm)*hm*Math.exp(RDX.mid*rx),att:Math.exp(dA*EK.pa/31+RDX.att*rx)*hm*Math.sqrt(dp),fin:dp*Math.exp(dA/EK.kf+RDX.fin*rx)*Math.exp(EK.hf*((A.home?1:0)-(B.home?1:0)))}}
 function eGive(c,k,q,x,y){const G=c.g;if(G.k!=k)G.gkO=0;G.k=k;G.i=q?q.i:-1;G.x=cl(x,.5,104.5);G.y=cl(y,.5,67.5);G.lp=null;G.br=0;G.nd=0}
 /* divisão das chances: o centroavante é o alvo mais marcado (EK.ct lançamento, cc cruzamento, cp passe, cs finalização),
    e a marcação aperta em cima de quem já finalizou bastante no jogo (EK.mk). Sem isso, um só jogador concentrava os gols do time. */
@@ -1959,10 +1967,10 @@ const eQ=(E,i)=>E.pl.find(q=>q.i==i)||null;
 /* reinício: o time k recomeça do ponto (x,y) do seu ponto de vista */
 function eRestart(c,k,type,x,y,extra){const G=c.g;G.rs=type;G.rk=k;G.k=k;G.i=-1;G.x=x;G.y=y;G.lp=null;G.br=0;G.nd=0;G.rx=extra||null}
 function eCards(c,f,q,how){/* how: 0 falta comum, 1 imprudente/tática, 2 chance clara (vermelho), 3 jogo brusco grave */const ev=c.ev,id=q.p.id,red=ev.filter(e=>e.k=='red'&&e.s==f).length;
- const c1=ev.find(e=>e.k=='card'&&e.s==f&&e.id==id),y1=!!c1,gp=c1?c.g.m-c1.m:99;let r=how>=2&&red<4;/* logo depois do primeiro amarelo o juiz só adverte: o segundo não sai em menos de 5 minutos */
+ const c1=ev.find(e=>e.k=='card'&&e.s==f&&e.id==id),y1=!!c1,gp=c1?c.g.m-c1.m:99;let r=how>=2&&red<5;/* logo depois do primeiro amarelo o juiz só adverte: o segundo não sai em menos de 5 minutos */
  if(!r){if(gp<5)return 0;const p=how==1?.6:EK.yc*Math.pow(eAt(q,'agr')/10,.25)*(y1?.6:1);if(Math.random()>=p)return 0;
-  eEv(c,{k:'card',s:f,n:q.p.name,id,...(y1&&red<4?{sy:1}:{})});ePf(c,f,id,-.35);if(y1&&red<4){eEv(c,{k:'red',s:f,n:q.p.name,id,y2:1});ePf(c,f,id,-1.5);redOut(c,f,id);eRec(c,{a:'red',s:f,i:q.i});return 2}eRec(c,{a:'yel',s:f,i:q.i});return 1}
- eEv(c,{k:'red',s:f,n:q.p.name,id,...(how==2?{dg:1}:{})});ePf(c,f,id,-1.5);redOut(c,f,id);eRec(c,{a:'red',s:f,i:q.i});return 2}
+  eEv(c,{k:'card',s:f,n:q.p.name,id,...(y1&&red<5?{sy:1}:{})});ePf(c,f,id,-.35);if(y1&&red<5){eEv(c,{k:'red',s:f,n:q.p.name,id,y2:1});ePf(c,f,id,-1.5);redOut(c,f,id);c.wo=woAt(c);eRec(c,{a:'red',s:f,i:q.i});return 2}eRec(c,{a:'yel',s:f,i:q.i});return 1}
+ eEv(c,{k:'red',s:f,n:q.p.name,id,...(how==2?{dg:1}:{})});ePf(c,f,id,-1.5);redOut(c,f,id);c.wo=woAt(c);eRec(c,{a:'red',s:f,i:q.i});return 2}
 /* falta: tiro livre no ponto, pênalti se for dentro da área */
 /* quem faz a falta: conta a distância até o lance, a função (volantes, zagueiros e laterais fazem mais faltas do que atacantes) e a agressividade.
    Quem já tem amarelo se cuida. */
@@ -2128,11 +2136,11 @@ function eMin(c,m,ad){const G=c.g;G.m=m;G.ad=ad||0;if(c.rec){(c.gs=c.gs||{})[eKe
  if(m==46&&!ad&&!G.h2){G.h2=1;eRestart(c,1-G.k0,'ko',52.5,34);G.t=0}
  if(!ad&&(m==from0(c)||m%5==0))c.fm=[fatMult(c.s[0],m),fatMult(c.s[1],m)];
  if(!ad)for(let k=0;k<2;k++)if(c.hum!==k&&c.aw[k].includes(m)&&!G.rs)G.t+=eAISub(c,k);
- let guard=0;while(G.t<60&&guard++<40){const k0=G.k,live=!G.rs,dt=eAct(c)||0;if(live)c.pos[k0]+=dt;G.t+=dt}G.t-=60;if(G.t>40)G.t=40;
+ let guard=0;while(G.t<60&&guard++<40&&!c.wo){const k0=G.k,live=!G.rs,dt=eAct(c)||0;if(live)c.pos[k0]+=dt;G.t+=dt}G.t-=60;if(G.t>40)G.t=40;if(c.wo)return;
  if(Math.random()<.007){const k=Math.random()<.5?0:1,x=pick(c.s[k].st.a),fn=x&&fNow(c.s[k].fz,x.p.id,m);if(x&&Math.random()<(fn==null?.57:fn<55?1:fn<70?.7:.45)){eEv(c,{k:'inj',s:k,id:x.p.id,n:x.p.name});G.t+=35;if(c.hum!==k&&x.s!='GOL')eAISub(c,k,x.p.id);else if(c.hum!==k)eAISub(c,k,x.p.id)}}}
 const from0=c=>c._from||1;
 function sim(c,from,to,ad0){if(!c.df)c.df=[1+gauss()*BAL.DF,1+gauss()*BAL.DF];if(!c.fm)c.fm=[1,1];eInit(c);const G=c.g;c._from=from;c.add=c.add||[0,0];
- for(let m=from;m<=to;m++){const rs=ad0&&m==from;if(!rs)eMin(c,m,0);if(m==45||m==90){const h=m==90?1:0;if(!rs)c.add[h]=eAdd(c,h);for(let a=rs?ad0:1;a<=c.add[h];a++)eMin(c,m,a)}}}
+ for(let m=from;m<=to&&!c.wo;m++){const rs=ad0&&m==from;if(!rs)eMin(c,m,0);if(!c.wo&&(m==45||m==90)){const h=m==90?1:0;if(!rs)c.add[h]=eAdd(c,h);for(let a=rs?ad0:1;a<=c.add[h]&&!c.wo;a++)eMin(c,m,a)}}}
 const lvK=L=>L.done?1e9:eKey(L.min,L.ad),evK=e=>eKey(e.m,e.ad),lvM=L=>L.ad?`${L.min}+${L.ad}`:L.min;
 /* escalação de um lado no momento (as trocas do computador já estão simuladas até o fim do tempo) */
 function eIdsAt(c,k,key){if(c.hum===k||!c.ini)return c.s[k].ids||[];const ids=(c.ini[k].ids||[]).slice();c.ev.forEach(e=>{if(e.k=='sub'&&e.ai&&e.s==k&&evK(e)<=key){const i=ids.indexOf(e.o);if(i>=0)ids[i]=e.i}});return ids}
@@ -2140,7 +2148,7 @@ function eIdsAt(c,k,key){if(c.hum===k||!c.ini)return c.s[k].ids||[];const ids=(c
 function eRewind(c,M,A){const key=eKey(M,A),ks=Object.keys(c.gs||{}).map(Number).filter(x=>x>key).sort((a,b)=>a-b);if(!ks.length)return;const o=JSON.parse(c.gs[ks[0]]);
  c.g=o.g;c.pa=o.pa;c.tk=o.tk;c.off=o.off;c.pos=o.pos;c.subn=o.subn;c.subw=o.subw;c.pf=o.pf;Object.keys(c.gs).forEach(x=>{if(+x>=ks[0])delete c.gs[x]});
  if(c.act)c.act=c.act.filter(a=>eKey(a.m,a.ad)<=key)}
-function quick(h,a,neu){const H=T(h),A=T(a),LK=susLock([H,A],APC||'L');try{const c={neu:!!neu,s:[side(H,fillXI(H,H.f),H.f,1,neu?0:1),side(A,fillXI(A,A.f),A.f,1,0)],ev:[],sc:[0,0],sh:[0,0],pos:[0,0]};sim(c,1,90);return c}finally{susFree(LK)}}
+function quick(h,a,neu){const H=T(h),A=T(a),LK=susLock([H,A],APC||'L');try{const c={neu:!!neu,s:[side(H,fillXI(H,H.f),H.f,1,neu?0:1),side(A,fillXI(A,A.f),A.f,1,0)],ev:[],sc:[0,0],sh:[0,0],pos:[0,0]};sim(c,1,90);woFix(c);return c}finally{susFree(LK)}}
 
 const evTxt=e=>e.k=='off'?`Impedimento: ${e.n} estava adiantado.`:e.k=='g8'?`${e.n} segura a bola por mais de 8 segundos e o árbitro marca escanteio.`:e.k=='anul'&&e.vf?`Gol anulado pelo VAR: falta no início da jogada de ${e.n}.`:e.k=='red'&&e.dg?`Cartão vermelho! ${e.n} impede uma chance clara de gol e é expulso.`:e.k=='fora'&&e.tr&&!e.pen?`${e.n} finaliza e a bola explode na trave!`:e.k=='fora'&&e.blk?`${e.n} finaliza, mas a zaga bloqueia.`:e.k=='def'&&e.hd&&!e.pen?`${e.n} cabeceia e o goleiro defende.`:e.k=='gol'&&e.hd&&!e.og?`${e.n} sobe mais que todo mundo e testa pro gol!`:e.k=='red'&&e.y2?`Segundo amarelo para ${e.n}: está expulso!`:e.fk&&e.k=='gol'?pick([`Gol de falta! ${e.n} acerta o ângulo.`,`${e.n} cobra a falta por cima da barreira: gol!`]):e.fk?pick(e.k=='def'?[`${e.n} cobra a falta e o goleiro defende.`]:[`${e.n} cobra a falta na barreira.`,`${e.n} cobra a falta por cima do gol.`]):e.pen&&e.k!='gol'?(e.k=='def'?`Pênalti! ${e.n} bate e o goleiro defende!`:e.pr=='trave'?`Pênalti! ${e.n} bate e acerta a trave!`:e.pr=='trav'?`Pênalti! ${e.n} bate e a bola explode no travessão!`:`Pênalti! ${e.n} isola a cobrança.`):e.k=='gol'&&e.og?`Gol contra! ${e.n} desvia para o próprio gol.`:e.k=='gol'&&e.pen?pick([`Pênalti! ${e.n} cobra e marca.`,`${e.n} bate o pênalti no canto: gol!`]):pick(TXT[e.k])(e.n);
 const TXT={gol:[n=>`GOOOL! ${n} balança a rede!`,n=>`${n} finaliza no canto e marca!`,n=>`É gol! ${n} não perdoa.`,n=>`${n} sobe mais que todo mundo e testa pro gol!`],
@@ -3396,12 +3404,12 @@ function tick(){const L=UI.live;if(!L||L.done||L.paused||L.rp)return;if(L.me){lv
  const vis=pvOn(),dur=Math.max(L.speed,pvMinute(L,L.speed/1000,vis)*1000);c.ev.filter(cur).forEach(e=>{if(vis&&L.hid&&L.hid.has(e))return;pvEvent(e);lvAnn(L,e,1)});
  if((L.min==45||L.min==90)&&!L.ad&&(c.add||[])[L.min==90?1:0])L.feed.unshift({m:L.min,k:'x',t:`<b>Acréscimos:</b> o quarto árbitro indica mais <b>${c.add[L.min==90?1:0]}</b> minutos.`});
  if((L.min==22||L.min==67)&&!L.ad&&!L.po&&roundDate(S.round+1)<=new Date(S.season+'-03-31T12:00:00'))L.feed.unshift({m:L.min,k:'x',t:'Parada técnica para hidratação (3 minutos).'});
- let stop=0,sf=[];if(!(L.min==90&&lvHalfEnd(L))){const red=c.ev.find(e=>cur(e)&&e.k=='red'&&e.s==L.mi),inj=c.ev.find(e=>cur(e)&&e.k=='inj'&&e.s==L.mi&&e.id&&L.xi.includes(e.id)&&!(L.off||[]).includes(e.id));
+ let stop=0,sf=[];if(!woNow(L)&&!(L.min==90&&lvHalfEnd(L))){const red=c.ev.find(e=>cur(e)&&e.k=='red'&&e.s==L.mi),inj=c.ev.find(e=>cur(e)&&e.k=='inj'&&e.s==L.mi&&e.id&&L.xi.includes(e.id)&&!(L.off||[]).includes(e.id));
   if(red&&red.id&&L.xi.includes(red.id)){L.off.push(red.id);L.redDone=1;L.why='red';L.whoR=red.id;stop=1;resim(L);sf.push({m:lvM(L),k:'x',t:`<b>Jogo pausado:</b> ${P(ME(),red.id)?.name} foi expulso. Seu time está com ${11-L.off.length}.`})}
   if(inj){if(L.subs<MAXSUB&&lvWinOk(L)){L.must=inj.id;L.why='inj';stop=1;sf.push({m:lvM(L),k:'x',t:`<b>Jogo pausado:</b> ${inj.n} se machucou e precisa ser substituído.`})}else{L.off.push(inj.id);resim(L);L.feed.unshift({m:lvM(L),k:'x',t:`${inj.n} se machucou e, sem substituições, seu time fica com um a menos.`})}}}
  if(!c.ev.some(cur))L.ball=[cl(L.ball[0]+R(-18,18),10,90),R(20,80)];
  /* o que acontece no fim do minuto (pausa, intervalo, fim ou próximo minuto) espera o campo 2D terminar de mostrar os lances */
- L.me={k:L.min==45&&lvHalfEnd(L)&&!L.half?'half':stop?'stop':L.min>=90&&lvHalfEnd(L)?'done':'next',f:sf};
+ L.me={k:woNow(L)?'done':L.min==45&&lvHalfEnd(L)&&!L.half?'half':stop?'stop':L.min>=90&&lvHalfEnd(L)?'done':'next',f:sf};
  if(L.me.k=='next'&&vis&&cfg().rp!='off'&&c.ev.some(e=>cur(e)&&e.k=='gol'))L.rpk=eKey(L.min,L.ad);
  if(!vis&&L.me.k!='next'){lvMinEnd(L);return}
  drawLive();lvSched(L,dur)}
@@ -3420,12 +3428,14 @@ function lvAnn(L,e,quiet){const c=L.c;if(L.hid)L.hid.delete(e);if(['ck','fl','of
  drawLive()}
 /* trava de segurança: anuncia de uma vez o que ainda estiver escondido */
 function lvAnnAll(L){if(L.hid&&L.hid.size){[...L.hid].forEach(e=>lvAnn(L,e,1));const pv=UI.pv;if(pv)pv.ann=[]}L.pqe=null}
+function lvWo(L){const c=L.c;if(!c.wo)return;woFix(c);L.shown=c.sc.slice();L.flash=null;L.feed.unshift({m:lvM(L),k:'x',t:'<b>Partida encerrada.</b> '+woTx(c)})}
+function lvWoDlg(L){if(L.c.wo&&L.done&&!UI.dlg)msg('Partida encerrada',`<p>${woTx(L.c)}</p><p>A regra do futebol exige pelo menos sete jogadores de cada lado.</p>`)}
 function lvMinEnd(L){if(UI.live!==L||L.done||L.paused||L.pause||L.rp||L.pwin&&L.pwin.d2)return;const left=lvLeft(L);if(left>25){lvSched(L,left+10);return}
  if(L.hid&&L.hid.size){if(pvOn()&&(L.hw=(L.hw||0)+1)<=40){lvSched(L,100);return}lvAnnAll(L)}L.hw=0;
  const q=L.me;L.me=null;if(!q){tick();return}q.f.forEach(f=>L.feed.unshift(f));
  if(q.k=='stop'){L.paused=1;L.win=1;drawLive();return}
  if(q.k=='half'){L.half=1;L.feed.unshift({m:45,k:'x',t:'<b>Intervalo.</b> Ajuste a postura do time para o segundo tempo.'});L.pause=1;L.win=1;drawLive();return}
- if(q.k=='done'){L.done=1;L.feed.unshift({m:lvM(L),k:'x',t:'<b>Fim de jogo!</b>'});finish();drawLive();return}
+ if(q.k=='done'){L.done=1;lvWo(L);L.feed.unshift({m:lvM(L),k:'x',t:'<b>Fim de jogo!</b>'});finish();lvWoDlg(L);drawLive();return}
  lvAfterMin(L)}
 /* depois do minuto do gol: replay do lance em velocidade normal (dá para acelerar, pular ou desligar) */
 function lvAfterMin(L){if(UI.live!==L||L.done)return;const k=L.rpk;L.rpk=null;if(k!=null&&!L.paused&&pvOn()&&cfg().rp!='off'&&pvReplay(L,k,cfg().rp=='fast'?.5:1))return;tick()}
@@ -3440,7 +3450,7 @@ function rebuildMine(L){const c=L.c,k=L.mi,pl=c.s[k].played||[],off=L.off||[];c.
 /* refaz o jogo a partir do minuto atual com o time novo; o que já aconteceu fica */
 function resim(L){const c=L.c,M=L.min,A=L.ad||0,end=L.half?90:45,key=eKey(M,A);
  c.ev.filter(e=>evK(e)>key&&e.k=='sub'&&e.ai).forEach(e=>{const fz=c.s[e.s].fz;if(fz){delete fz.ex[e.o];delete fz.en[e.i];delete fz.f0[e.i];delete fz.r[e.i]}});
- c.ev=c.ev.filter(e=>evK(e)<=key);eRewind(c,M,A);
+ c.ev=c.ev.filter(e=>evK(e)<=key);c.wo=woAt(c);eRewind(c,M,A);
  c.sc=[0,1].map(k=>c.ev.filter(e=>e.s==k&&e.k=='gol').length);c.sh=[0,1].map(k=>c.ev.filter(e=>e.s==k&&(['gol','def','anul'].includes(e.k)||e.k=='fora')).length);
  c.red=[0,1].map(k=>c.ev.some(e=>e.s==k&&e.k=='red')?1:0);
  const o=1-L.mi;if(c.ini){const ids=eIdsAt(c,o,key),sd=c.s[o],ns=side(sd.t,ids,sd.f,sd.ment,sd.home);ns.fz=sd.fz;ns.played=[...new Set([...(c.ini[o].ids||[]),...c.ev.filter(e=>e.k=='sub'&&e.ai&&e.s==o).map(e=>e.i)])].filter(x=>x!=null);c.s[o]=ns;c.base[o]=ns.st}else c.s[o].st=c.base[o];
@@ -3516,7 +3526,7 @@ function subPanel(L){const me=ME(),sl=slots(L.f||S.f),off=L.off||[],bench=me.ps.
 
 function secondHalf(m){const L=UI.live,c=L.c,me=L.mi;S.ment=m;L.win=0;rebuildMine(L);c.to=90;sim(c,46,90);L.pause=0;L.feed.unshift({m:46,k:'x',t:`Começa o segundo tempo. Postura: <b>${MENT[m].toLowerCase()}</b>.`});tick()}
 function skip(){const L=UI.live;if(!L||L.done)return;if(L.rp){clearTimeout(L.rp.to);L.rp=null;if(UI.pv){UI.pv.rpOn=0;UI.pv.q=[]}}L.rpk=null;if(L.pwin){clearTimeout(L.pwTo);L.pwin=null}if(L.must){clearTimeout(L.to);L.paused=1;L.win=1;L.warn=1;drawLive();return}lvCommit(L);L.cf=null;clearTimeout(L.to);L.tf=null;L.me=null;L.hid=null;L.pqe=null;if(UI.pv){UI.pv.q=[];UI.pv.ann=[]}L.paused=0;L.win=0;if(!L.half){L.half=1;L.c.to=90;sim(L.c,46,90)}L.pause=0;L.speed=0;
- const c=L.c;L.feed=c.ev.slice().reverse().filter(e=>!['def','fora','card','ck','fl','off'].includes(e.k)).map(e=>({m:e.ad?`${e.m}+${e.ad}`:e.m,k:e.k,t:`<b>${c.s[e.s].t.s}</b> · ${evTxt(e)}${e.an?` <span class="mute">(assistência de ${e.an})</span>`:''}`}));L.shown=c.sc.slice();L.min=90;L.ad=(c.add||[])[1]||0;L.done=1;L.feed.unshift({m:lvM(L),k:'x',t:'<b>Fim de jogo!</b>'});finish();drawLive()}
+ const c=L.c;L.feed=c.ev.slice().reverse().filter(e=>!['def','fora','card','ck','fl','off'].includes(e.k)).map(e=>({m:e.ad?`${e.m}+${e.ad}`:e.m,k:e.k,t:`<b>${c.s[e.s].t.s}</b> · ${evTxt(e)}${e.an?` <span class="mute">(assistência de ${e.an})</span>`:''}`}));L.shown=c.sc.slice();L.min=c.wo?c.wo.m:90;L.ad=c.wo?c.wo.ad:(c.add||[])[1]||0;L.done=1;lvWo(L);L.feed.unshift({m:lvM(L),k:'x',t:'<b>Fim de jogo!</b>'});finish();lvWoDlg(L);drawLive()}
 
 let APC=null,APD=null;
 /* registro de resultados dos últimos dias (placar e autores dos gols), para a tela de resultados */
@@ -3584,7 +3594,7 @@ function travelMult(t,v,rec){const n=venStreak(t,v);if(rec){t.ha=((t.ha||'')+v).
 function travelTxt(t,v){const n=venStreak(t,v)+1;if(v=='A'&&n>=2)return`✈️ ${n}º jogo seguido fora de casa: mais desgaste com viagens`;if(v=='H'&&n>=2)return`🏠 ${n}º jogo seguido em casa: o elenco cansa menos`;return''}
 /* parte de acaso da nota: sorteada uma vez por jogador e jogo, para a nota ao vivo terminar igual à nota final */
 const ntLuck=(c,id)=>{const z=c.nz=c.nz||{};return z[id]??(z[id]=gauss()*.42)};
-function apply(c,d){const ck=d!=null?'L':(APC||'P');c.s.forEach(sd=>{const pl=new Set(sd.played||sd.ids||[]);sd.t.ps.forEach(p=>{if(p.injD>0&&p.ih&&p.ih.length&&!pl.has(p.id))p.ih[p.ih.length-1][3]++})});try{susServe(c,ck)}catch(e){}const stp=p=>{p.st=p.st||{};const x=p.st[ck]=p.st[ck]||[0,0,0];for(let q=x.length;q<8;q++)x[q]=0;return x};const[h,a]=[c.s[0].t,c.s[1].t],[gh,ga]=c.sc;if(d!=null){const tb=LG(d).tab,th=tb.find(r=>r.id==h.id),ta=tb.find(r=>r.id==a.id);
+function apply(c,d){woFix(c);const ck=d!=null?'L':(APC||'P');c.s.forEach(sd=>{const pl=new Set(sd.played||sd.ids||[]);sd.t.ps.forEach(p=>{if(p.injD>0&&p.ih&&p.ih.length&&!pl.has(p.id))p.ih[p.ih.length-1][3]++})});try{susServe(c,ck)}catch(e){}const stp=p=>{p.st=p.st||{};const x=p.st[ck]=p.st[ck]||[0,0,0];for(let q=x.length;q<8;q++)x[q]=0;return x};const[h,a]=[c.s[0].t,c.s[1].t],[gh,ga]=c.sc;if(d!=null){const tb=LG(d).tab,th=tb.find(r=>r.id==h.id),ta=tb.find(r=>r.id==a.id);
  th.j++;ta.j++;th.gp+=gh;th.gc+=ga;ta.gp+=ga;ta.gc+=gh;if(gh>ga){th.v++;ta.d++}else if(gh<ga){ta.v++;th.d++}else{th.e++;ta.e++}
  c.ev.forEach(e=>{const rr=e.s?ta:th;if(e.k=='card')rr.ca=(rr.ca||0)+1;if(e.k=='red')rr.cv=(rr.cv||0)+1})}
  const TRV=c.s.map((sd,k)=>travelMult(sd.t,c.neu?'N':k==0?'H':'A',1));c.s.forEach((sd,k)=>{const res=Math.sign(c.sc[k]-c.sc[1-k]),tm=TRV[k];(sd.played||sd.ids).forEach(id=>{const p=P(sd.t,id);if(!p)return;p.j++;stp(p)[0]++;const fn=fNow(sd.fz,id,90),mins=sd.fz&&sd.fz.en[id]!=null?(sd.fz.ex[id]??90)-sd.fz.en[id]:(sd.fz&&sd.fz.ex[id]!=null?sd.fz.ex[id]:90);p.fit=fn!=null?cl(Math.round(fn-(tm-1)*10),15,100):cl(p.fit-R(9,15)*(STY[styOf(sd.t)].fat||1)*tm,30,100);if(sd.t.d<3||sd.t.id==S.me){p.ld=(p.ld||0)+Math.max(1,mins)/90*(p.pos=='GOL'?3:8.5)*(STY[styOf(sd.t)].fat||1)*tm;if(sd.t.id==S.me){const now=today().getTime();p.gd=[...(p.gd||[]).filter(d=>d>now-30*864e5),now];p.mh=[...(p.mh||[]).filter(x=>x[0]>now-90*864e5),[now,Math.max(1,Math.round(mins))]]}}});if(sd.t.id==S.me){const now=today().getTime();S.tmd=[...(S.tmd||[]).filter(d=>d>now-90*864e5),now]}});
@@ -7549,15 +7559,16 @@ async function i18nLoad(lang){if(lang=='pt-BR'||!LANG_READY.includes(lang)){I18N
  catch(e){I18N.dict=null;I18N.lang='pt-BR';return false}finally{I18N.busy=0;i18nLoading(0)}}
 /* ---------- versão de teste e notas de atualização ----------
    Ao mudar GVER, quem abrir o jogo vê a janela de novidades com as notas da versão. */
-const GVER='0.9.45';/* só muda quando o jogo sobe para os testadores (release.py) */
-const GBLD=2026122704;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
+const GVER='0.9.46';/* só muda quando o jogo sobe para os testadores (release.py) */
+const GBLD=2026122705;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
 /* ao abrir pelo link: se o navegador entregou uma cópia guardada de uma versão anterior, busca a atual na hora.
    O ?v= muda o endereço, e um endereço novo nunca vem do cache do navegador nem do servidor. */
 (function(){try{if(window.top!==window)return;const u=new URL(location.href),pv=u.searchParams.get('v');
  if(pv&&pv==GVER){u.searchParams.delete('v');history.replaceState(history.state,'',u.toString())}
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j.v&&String(j.v).replace(/[^\w.-]/g,'');
   if(!v||v==GVER||pv==v||(typeof S!=='undefined'&&S&&!S.welcome))return;const n=new URL(location.href);n.searchParams.set('v',v);location.replace(n.toString())}).catch(()=>{})}catch(e){}})();
-const GNOTES=[{v:'0.9.45',d:'27/12/2026',l:['Jogos salvos: abrir uma carreira não fica mais parado em Carregando. Se o navegador demorar a responder, o jogo tenta de novo sozinho e, se não conseguir, avisa o motivo.']},
+const GNOTES=[{v:'0.9.46',d:'27/12/2026',l:['Partida: jogar com um a menos agora pesa mais, e cada nova expulsão deixa o time ainda mais fraco. Também se aplica às carreiras salvas.','Partida: com a quinta expulsão, o time fica com menos de sete jogadores e o jogo acaba na hora. A derrota é por três gols de diferença, ou pelo placar do momento se ele já for pior.']},
+ {v:'0.9.45',d:'27/12/2026',l:['Jogos salvos: abrir uma carreira não fica mais parado em Carregando. Se o navegador demorar a responder, o jogo tenta de novo sozinho e, se não conseguir, avisa o motivo.']},
  {v:'0.9.44',d:'27/12/2026',l:['Libertadores e Sul-Americana: dificuldade revista. Os clubes dos outros países rendiam acima do nível do próprio elenco e chegavam sempre descansados. Vale também para as carreiras salvas.','Vendas: ao colocar um jogador na lista de transferências, os clubes que demonstraram interesse nele são avisados e podem mandar proposta. O botão Procurar comprador saiu da ficha do jogador.']},
  {v:'0.9.43',d:'27/12/2026',l:['Mercado: num clube brasileiro, o auxiliar técnico agora só indica jogadores brasileiros e sul-americanos, de preferência com pouco espaço no clube atual e com nível para reforçar o seu elenco. Vale também para as carreiras salvas.']},
  {v:'0.9.42',d:'26/12/2026',l:['Celular em pé: o jogo agora funciona com o celular na vertical, com placar e campo na mesma tela, botões perto do dedão e cabeçalho menor. Na horizontal continua como antes.','Partida: as mudanças feitas na pausa só valem depois de confirmar. Dá para desfazer a última mudança ou todas antes de voltar ao jogo.','Partida: o estilo de jogo pode ser mudado na pausa e no intervalo. Vale só para aquela partida e também muda o ritmo do cansaço.','Mercado: inclua até 3 jogadores seus na proposta de compra. O clube desconta da taxa o quanto cada um vale para ele.','Vendas: os clubes agora avaliam os seus jogadores com a mesma régua que usam para vender os deles. Contrapropostas razoáveis são mais aceitas, e pedidos altos costumam receber uma nova oferta.','Finanças: tudo o que entra e sai do caixa aparece nas receitas e despesas do mês: vendas, contratações, parcelas, empréstimos, luvas, bônus e rescisões.','Elenco: ao entrar na tela, a lista volta à ordem normal, por posição e geral. O terceiro toque no título da coluna também desfaz a ordenação.','Jeffinho entra no elenco do Botafogo, também nas carreiras que ainda estão em 2027.']},
