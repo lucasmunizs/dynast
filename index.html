@@ -2619,7 +2619,7 @@ function ngVal(n,p){let v=n.fee*(n.inst==12?.94:n.inst==24?.88:1)+swSum(n);
  n.add.forEach(a=>v+=a.v*({jogos:.55,gols:p.pos=='ATA'?.45:p.pos=='MEI'?.25:.08,tit:.2}[a.k]));
  n.cl.forEach(c=>{if(c.k=='venda')v+=p.val*c.n/100*.6;if(c.k=='recompra')v+=p.val*.05});return v}
 function ngChance(n,t,p){if(n.tab=='pc')return pcChance(n,t,p);if(t.ps.length<=17)return 0;const key=ngKey(t,p);
- if(n.tab=='lo'){const st=ngStarter(t,p);let s=.12+n.pct/100*.45+Math.min(.3,n.lfee/Math.max(1,p.val*.08)*.3)+(n.opt?(n.opt>=p.val?.12:n.opt>=p.val*.8?.04:-.12):0)+(n.obr?(n.obr.v>=p.val*.8?obProb(n.obr,p,n.dur)*(n.obr.v>=p.val?.35:.18):-.12):0)-(st?.4:0)-(key?.3:0)-(p.age>=30?.1:0)+(p.age<=21?.1:0)-((n.dur||1)>1?.06:0);return cl(s,0,.92)*(n.dl?.92:1)}
+ if(n.tab=='lo'){const st=ngStarter(t,p);let s=.12+n.pct/100*.45+Math.min(.3,n.lfee/Math.max(1,p.val*.08)*.3)+(n.opt?(n.opt>=p.val?.12:n.opt>=p.val*.8?.04:-.12):0)+(n.obr?(n.obr.v>=p.val*.8?obProb(n.obr,p,n.dur)*(n.obr.v>=p.val?.35:.18):-.12):0)-(st?.4:0)-(key?.3:0)-(p.age>=30?.1:0)+(p.age<=21?.1:0)-((n.dur||1)>1?.06:0)-wantR(p,t).r*.4;return cl(s,0,.92)*(n.dl?.92:1)}
  return cl((ngVal(n,p)/ngAsk(t,p)-.8)*2.4,0,1)*(n.dl?.92:1)}
 function ngNeed(n){return n.tab=='tr'&&n.inst?instCost(n.fee,n.inst).need:ngUp(n)}
 function ngUp(n){return n.tab=='pc'?0:n.tab=='lo'?n.lfee:n.inst?r4(n.fee*.4):n.fee}
@@ -2666,7 +2666,7 @@ function ngWin(){const n=UI.neg,t=T(n.t),p=PO(t,n.pid),me=ME();if(!p){UI.neg=nul
  const fa=!!t.fa,wd=ngWinDate(),kk=kn(p,t),key=!fa&&ngKey(t,p),ask=ngAsk(t,p),ch=ngChance(n,t,p),dof=ngDof(),ni=ngInterest(t,p),up=ngUp(n),tot=ngTot(n,p),ro=rolesOf(p)[0],rl=ro&&ROLES[ro[0]]?ROLES[ro[0]].n:NGPN[p.pos],nat=natOf(p,t);
  const cons=[];if(p.lo){const hh=holderOf(p);cons.push(['🔁',`${p.name} está emprestado ao ${hh?hh.n:'outro clube'}. A negociação é com o ${t.n}, dono do passe. Se a compra sair, o empréstimo termina e a cláusula de vitrine manda 5% do valor total da negociação ao ${hh?hh.n:'clube do empréstimo'}, pagos pelo ${t.n}.`])}if(key)cons.push(['⚠️',`O ${t.n} considera ${p.name.split(' ').slice(-1)[0]} um jogador importante.`]);
  if(!fa&&t.ps.length<=18)cons.push(['⚠️',`O elenco do ${t.n} está curto.`]);
- if(t.d<me.d)cons.push(['⚠️','O jogador resiste a descer de divisão.']);
+ {const w=fa?{}:wantR(p,t);if(w.hard)cons.push(['⚠️',w.r>=.65?'Ele quase não considera vir. Só um salário muito acima do atual pode convencê-lo.':w.r>=.35?'Ele tem dúvidas sobre o projeto e vai pedir um salário bem maior para vir.':'Ele aceita conversar, mas vai pedir um pouco mais para vir.']);else if(t.d<me.d)cons.push(['⚠️','O jogador resiste a descer de divisão.'])}
  if(ngNeed(n)>tbAvail())cons.push(['❗',n.tab=='tr'&&n.inst?`A verba de transferências (<b>${money(tbAvail())}</b>) não cobre ${instTxt(instCost(n.fee,n.inst))}.`:`A verba de transferências (${money(tbAvail())}) não cobre o pagamento inicial.`]);else cons.push(['💼',`Verba de transferências disponível: ${money(tbAvail())}.`]);
  if(!isB(p)&&listA(me)>=30)cons.push(['❗','A Lista A está cheia: libere uma vaga antes de concluir.']);
  if(n.tab=='tr'&&n.inst)cons.push(['💲','O parcelamento reduz o valor que o vendedor enxerga na proposta.']);
@@ -2848,7 +2848,7 @@ function cxRoleExp(p){const me=ME(),mine=me.ps.filter(x=>x.pos==p.pos&&x.id!=p.i
 function cxLimit(me){return Math.round(Math.max(folha(me)*1.04,(me.inc||0)*38/12*.62)/1e4)*1e4}
 function cxDem(p,mode,t){const me=ME(),cur=Math.max(3e3,mes(p)),fair=cxFair(p),g=geral(p),h=hsh(p.id,9+S.season)%100/100;
  let sal=mode=='rn'?Math.max(cur*(1+(g>=78?.25:g>=72?.16:g>=65?.1:.05)),fair*.85):Math.max(cur*1.18,fair)*(1+cl((sqOf(t)-sqOf(me))*.02,-.1,.3));
- {const fg=rpOf(p)-(me.rep||50);if(mode=='tr'&&fg>8)sal*=1+Math.min(.4,(fg-8)*.02);sal*=Math.exp(cl(rpOf(p)-(p.rptx??rpOf(p)),-25,25)*.008)}sal=Math.round(sal*(.95+h*.15)/1e3)*1e3;const role=cxRoleExp(p);
+ {const fg=rpOf(p)-(me.rep||50);if(mode=='tr'&&fg>8)sal*=1+Math.min(.4,(fg-8)*.02);sal*=Math.exp(cl(rpOf(p)-(p.rptx??rpOf(p)),-25,25)*.008)}if(mode=='tr'){const w=wantR(p,t);if(w.hard)sal*=1+w.r*.6}sal=Math.round(sal*(.95+h*.15)/1e3)*1e3;const role=cxRoleExp(p);
  const[ymin,ymax]=p.age>=34?[1,1]:p.age>=31?[1,2]:p.age>=28?[2,4]:[3,5];
  const luv=r4(sal*(mode=='rn'?1.5:3)*(.8+h*.6)),ag=r4(sal*(mode=='rn'?1:2)*(.7+h*.5)),cls=[],lock=['sal'];
  if(g>=78)lock.push('luv');if(CXRI[role]<=1)lock.push('role');
@@ -2856,7 +2856,7 @@ function cxDem(p,mode,t){const me=ME(),cur=Math.max(3e3,mes(p)),fair=cxFair(p),g
  const pe=pers(p),pat=pe=='tmp'?3:pe=='lid'||pe=='res'?4:5;
  return{sal,luv,ag,role,ymin,ymax,cl:cls,lock,pat,pat0:pat}}
 function cxState(p,mode,t){S.cxn=S.cxn||{};let n=S.cxn[p.id];if(!n||n.mode!=mode){n=S.cxn[p.id]={mode,t:t.id,dem:cxDem(p,mode,t),last:null,reply:''}}return n}
-function cxOpen(p,mode,t){if(p.apos!=null)return apoMsg(p);if(mode=='rn'&&p.pre&&p.pre.ai){const x=T(p.pre.to);return msg('Pré-contrato assinado',`${p.name} já assinou pré-contrato com o ${x?x.n:'outro clube'} e sai no fim do contrato.`)}if(mode=='tr'&&t&&!p.tl&&!p.atl&&rpOf(p)-(ME().rep||50)>24&&rpOf(p)>=65)return msg('Sem interesse',`${p.name} tem reputação ${rpTxt(rpOf(p)).toLowerCase()} e não quer se transferir para um clube do tamanho do ${ME().n} agora.`);if(mode=='rn'&&rnOk(p)){const o=rnOk(p).last;UI.dlg={t:'Proposta aceita',b:`<p><b>${p.name}</b> aceitou a sua proposta de contrato nos termos abaixo.</p>${cxTermsHtml(o)}`,btn:[{l:'Assinar contrato',act:'rnsign',d:`data-id="${p.id}"`,pri:1},{l:'Cancelar',act:'close'}]};render();return}if(S.cxn&&S.cxn[p.id]&&S.cxn[p.id].ok)return msg('Proposta aceita',`${p.name} já aceitou a sua proposta. Assine ou recuse pelo e-mail.`);if(cxWait(p.id))return msg('Aguardando resposta',`${p.name} ainda está analisando a sua proposta de contrato. A resposta chega por e-mail.`);const n=cxState(p,mode,t),d=n.dem,me=ME(),base={sal:mode=='rn'?mes(p):Math.max(mes(p),Math.round(d.sal*.85/1e3)*1e3),luv:0,ag:r4(Math.max(1e4,d.ag*.7)),yrs:cl(3,d.ymin,d.ymax),role:d.role,bon:[],cl:[]};
+function cxOpen(p,mode,t){if(p.apos!=null)return apoMsg(p);if(mode=='rn'&&p.pre&&p.pre.ai){const x=T(p.pre.to);return msg('Pré-contrato assinado',`${p.name} já assinou pré-contrato com o ${x?x.n:'outro clube'} e sai no fim do contrato.`)}if(mode=='rn'&&rnOk(p)){const o=rnOk(p).last;UI.dlg={t:'Proposta aceita',b:`<p><b>${p.name}</b> aceitou a sua proposta de contrato nos termos abaixo.</p>${cxTermsHtml(o)}`,btn:[{l:'Assinar contrato',act:'rnsign',d:`data-id="${p.id}"`,pri:1},{l:'Cancelar',act:'close'}]};render();return}if(S.cxn&&S.cxn[p.id]&&S.cxn[p.id].ok)return msg('Proposta aceita',`${p.name} já aceitou a sua proposta. Assine ou recuse pelo e-mail.`);if(cxWait(p.id))return msg('Aguardando resposta',`${p.name} ainda está analisando a sua proposta de contrato. A resposta chega por e-mail.`);const n=cxState(p,mode,t),d=n.dem,me=ME(),base={sal:mode=='rn'?mes(p):Math.max(mes(p),Math.round(d.sal*.85/1e3)*1e3),luv:0,ag:r4(Math.max(1e4,d.ag*.7)),yrs:cl(3,d.ymin,d.ymax),role:d.role,bon:[],cl:[]};
  UI.cx={mode,pid:p.id,t:t.id,...JSON.parse(JSON.stringify(n.last||base)),base,tab:'cur',menu:null,rep:0,view:0};UI.pact=null;render()}
 /* luvas no lugar de salário: o que passa das luvas pedidas cobre a diferença de um salário menor, dividido pelos meses de contrato.
    Dinheiro na mão vale 20% a mais para o jogador, mas as luvas cobrem no máximo 30% do salário que ele pede */
@@ -3140,6 +3140,22 @@ function realOK(t,s,p,key){const d=t.d,gap=sqOf(s)-sqOf(t),age=p.age;
  /* clubes brasileiros */
  if(s.d!=null&&s.d<t.d){if(d==2&&s.d==0)return !key&&(age<=23||age>=31);return !key||gap<=4}
  return true}
+/* o jogador e o seu clube: quando a regra de realismo acima não aprova, ele não recusa de cara. A resistência soma o que pesa contra
+   (nível, reputação, liga, divisão, titularidade) e a favor (voltar para casa, idade, contrato no fim). Abaixo de 1, dá para negociar, mas custa mais caro.
+   hard: fora do padrão; no: não vem; r: resistência; why: o que mais pesa contra */
+function wantR(p,t){const me=ME();if(!me||!t||t.id==me.id||t.fa)return{hard:0,no:0,r:0,why:''};
+ const key=t.ps.filter(q=>q.pos==p.pos).sort((a,b)=>geral(b)-geral(a)).slice(0,PXI[p.pos]).includes(p),rg=rpOf(p)-(me.rep||50),listed=!!(p.tl||p.atl);
+ if(realOK(me,t,p,key)&&(listed||rg<=24||rpOf(p)<65))return{hard:0,no:0,r:0,why:''};
+ const q=geral(p)-sqOf(me),nt=natOf(p,t),fx=!!(t.lg&&flX(t.lg)),out=!!(t.lg||(t.x&&t.cty&&t.cty!='BRA')),W=[];
+ W.push(['lvl',Math.max(0,q-2)*.07+Math.max(0,(t.rep||50)-(me.rep||50))*.01]);W.push(['rep',Math.max(0,rg-6)*.03]);
+ if(fx&&!me.lg)W.push(['lig',TOP5.test(t.lg)?.45:/1$/.test(t.lg)?.25:.15]);
+ if(!me.lg&&me.d>0&&(out||t.d<me.d))W.push(['div',me.d>=2?.65:t.d<me.d&&key?.3:.2]);
+ W.push(['key',key?.15:-.1]);
+ let r=W.reduce((a,x)=>a+x[1],0);
+ if(!me.lg&&out){const h=nt=='BRA'?-.2:SANAT.has(nt)?-.05:p.age>=32?.12:p.age>=30?.25:.5;r+=h;W.push(['cas',h])}/* estrangeiro sem ligação com a América do Sul quase nunca vem jovem */
+ r-=p.age>=33?.25:p.age>=30?.15:p.age<=23&&gpot(p)-geral(p)>=5?-.1:0;if(listed)r-=.12;if(pcDays(t,p)<=365)r-=.1;
+ r=Math.max(.1,r);return{hard:1,no:r>=1?1:0,r,why:W.sort((a,b)=>b[1]-a[1])[0][0]}}
+function wantNo(p,w){const c=ME().n;return`${p.name} não tem interesse em jogar no ${c} agora. ${w.why=='rep'||w.why=='lvl'?'Ele está muito acima do nível do nosso elenco.':w.why=='lig'?'Ele joga em uma liga muito mais forte e não quer sair de lá.':w.why=='cas'?'Ele não pensa em jogar no Brasil nesta fase da carreira.':w.why=='div'?'Ele não aceita jogar na nossa divisão.':'Ele é titular e está satisfeito onde está.'} Se o clube crescer, ele pode mudar de ideia.`}
 function feeCap(t){const q=sqOf(t);return t.d==0?(q>=76?3e7:q>=72?18e6:q>=68?9e6:5e6):t.d==1?25e5:6e5}
 function aiBuy(t){const nd=teamNeed(t);if(!nd||t.ps.length>=38)return false;const lvl=sqOf(t),budget=aiAvail(t);
  const lo=Math.max(nd.w+2,lvl-6),hi=Math.max(nd.w+9,lvl+5),tt=tierOf(t);
@@ -7492,7 +7508,7 @@ document.addEventListener('click',e=>{if(UI.noClick&&Date.now()-UI.noClick<350){
  case'verok':setCfg('seenV',GVER);UI.dlg=null;render();break;
  case'mnotes':verDlg();render();break;
  case'offer':{const t=T(+d.t),p=t&&P(t,+d.id);if(!p)return msg('Jogador indisponível','Ele não está mais nesse clube.');if(p.pre&&!(p.pre.pc&&p.pre.to==S.me))return msg('Transferência acertada',p.pre.to==S.me?`${p.name} já está contratado e se apresenta na abertura da janela.`:'O jogador já tem transferência acertada.');if(me.ps.length>=50)return msg('Elenco cheio','O regulamento de 2027 permite até 50 inscritos (30 na Lista A e 20 na Lista B, Sub-23).');if(!isB(p)&&listA(me)>=30)return msg('Lista A cheia','Sua Lista A já tem 30 jogadores acima de 23 anos. Só dá para contratar Sub-23 (Lista B) ou vender alguém antes.');
-  {const key=t.ps.filter(q=>q.pos==p.pos).sort((a,b)=>geral(b)-geral(a)).slice(0,PXI[p.pos]).includes(p);if(t.id!=S.me&&!t.fa&&!realOK(me,t,p,key)){const eu=t.lg&&flEu(t.lg);return msg('Sem interesse',`${p.name} não tem interesse em jogar no ${me.n} agora. ${me.d>=2?'Para um clube da Série C, contratar jogadores do exterior ou titulares de clubes maiores é fora da realidade.':me.d==1?(eu?'Jogadores de ligas europeias de primeira divisão não trocam a Europa por um clube da Série B.':'Titulares de clubes bem mais fortes não aceitam descer para a Série B.'):(eu?'Clubes brasileiros só costumam tirar das grandes ligas europeias jogadores mais experientes (30+) ou que não são titulares por lá.':'O jogador é titular num clube mais forte e não quer sair agora.')} Peça ao auxiliar sugestões dentro da realidade do clube.`)}}
+  {const w=wantR(p,t);if(w.no&&!(p.pre&&p.pre.to==S.me))return msg('Sem interesse',wantNo(p,w))}
   ngOpen(t,p);if(d.tab=='lo'&&UI.neg&&UI.neg.pid==p.id){UI.neg.tab='lo';UI.neg.init=ngSnap()}render();break}
  case'screq':{const t=T(+d.t),p=P(t,+d.id);if(p)scReq(p,t);return}
  case'astno':{(S.astIgn=S.astIgn||[]).push(+d.id);render();break}
@@ -7559,15 +7575,16 @@ async function i18nLoad(lang){if(lang=='pt-BR'||!LANG_READY.includes(lang)){I18N
  catch(e){I18N.dict=null;I18N.lang='pt-BR';return false}finally{I18N.busy=0;i18nLoading(0)}}
 /* ---------- versão de teste e notas de atualização ----------
    Ao mudar GVER, quem abrir o jogo vê a janela de novidades com as notas da versão. */
-const GVER='0.9.46';/* só muda quando o jogo sobe para os testadores (release.py) */
-const GBLD=2026122705;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
+const GVER='0.9.47';/* só muda quando o jogo sobe para os testadores (release.py) */
+const GBLD=2026122801;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
 /* ao abrir pelo link: se o navegador entregou uma cópia guardada de uma versão anterior, busca a atual na hora.
    O ?v= muda o endereço, e um endereço novo nunca vem do cache do navegador nem do servidor. */
 (function(){try{if(window.top!==window)return;const u=new URL(location.href),pv=u.searchParams.get('v');
  if(pv&&pv==GVER){u.searchParams.delete('v');history.replaceState(history.state,'',u.toString())}
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j.v&&String(j.v).replace(/[^\w.-]/g,'');
   if(!v||v==GVER||pv==v||(typeof S!=='undefined'&&S&&!S.welcome))return;const n=new URL(location.href);n.searchParams.set('v',v);location.replace(n.toString())}).catch(()=>{})}catch(e){}})();
-const GNOTES=[{v:'0.9.46',d:'27/12/2026',l:['Partida: jogar com um a menos agora pesa mais, e cada nova expulsão deixa o time ainda mais fraco. Também se aplica às carreiras salvas.','Partida: com a quinta expulsão, o time fica com menos de sete jogadores e o jogo acaba na hora. A derrota é por três gols de diferença, ou pelo placar do momento se ele já for pior.']},
+const GNOTES=[{v:'0.9.47',d:'28/12/2026',l:['Mercado: o interesse do jogador em vir para o seu clube agora leva em conta o nível do elenco, a reputação, a liga, a idade e a nacionalidade, e não só a divisão. Quem tem dúvidas aceita negociar, mas pede um salário maior. Vale também para as carreiras salvas.','Mercado: a recusa por falta de interesse aparece antes da proposta. O jogador não desiste mais por reputação depois que o clube dele aceitou vender.','Visual: nova logo da Copa do Brasil.']},
+ {v:'0.9.46',d:'27/12/2026',l:['Partida: jogar com um a menos agora pesa mais, e cada nova expulsão deixa o time ainda mais fraco. Também se aplica às carreiras salvas.','Partida: com a quinta expulsão, o time fica com menos de sete jogadores e o jogo acaba na hora. A derrota é por três gols de diferença, ou pelo placar do momento se ele já for pior.']},
  {v:'0.9.45',d:'27/12/2026',l:['Jogos salvos: abrir uma carreira não fica mais parado em Carregando. Se o navegador demorar a responder, o jogo tenta de novo sozinho e, se não conseguir, avisa o motivo.']},
  {v:'0.9.44',d:'27/12/2026',l:['Libertadores e Sul-Americana: dificuldade revista. Os clubes dos outros países rendiam acima do nível do próprio elenco e chegavam sempre descansados. Vale também para as carreiras salvas.','Vendas: ao colocar um jogador na lista de transferências, os clubes que demonstraram interesse nele são avisados e podem mandar proposta. O botão Procurar comprador saiu da ficha do jogador.']},
  {v:'0.9.43',d:'27/12/2026',l:['Mercado: num clube brasileiro, o auxiliar técnico agora só indica jogadores brasileiros e sul-americanos, de preferência com pouco espaço no clube atual e com nível para reforçar o seu elenco. Vale também para as carreiras salvas.']},
@@ -7701,7 +7718,7 @@ const imgBtn=(k,kind,lab)=>`<span class="imgbtns"><button class="imgb" data-act=
 const lgK=(c,d)=>c=='L'?'L'+(d??S.tdiv):c=='EST'&&S.cx?.EST?'EST:'+S.cx.EST.uf:c;
 /* logos das competições que já vêm com o jogo (pasta comp). "-s" é a versão só com o símbolo, para tamanhos pequenos. O logo importado no Editar tem prioridade */
 const CLG={"L0":"l0","L1":"l1","L2":"l2","P":"l1","SC":"l2","C":"cdb","SUP":"sup","EST:RJ":"rj","EST:SP":"sp","ENG1":"eng1","ENG2":"eng2","GER1":"ger","ITA1":"ita","ESP1":"esp","LIB":"lib","REC":"rec","INT":"int","UCL":"ucl","UECL":"uecl","UEL":"uel"},CLGS=new Set(["cdb","esp","ger","ita","l0","l1","l2","lib","rec","sup","ucl","uecl","uel"]);
-function cLogoD(k,z){const f=CLG[k];if(!f)return'';const w=(f=='rj'||f=='sp')&&z<=40;return`<img class="clg${w?' clgw':''}" src="comp/${f}${z<=40&&CLGS.has(f)?'-s':''}.webp?v=2" width="${w?Math.round(z*2.3):z}" height="${z}" alt="" style="padding:${w?0:z>40?'3px':'1px'}">`}
+function cLogoD(k,z){const f=CLG[k];if(!f)return'';const w=(f=='rj'||f=='sp')&&z<=40;return`<img class="clg${w?' clgw':''}" src="comp/${f}${z<=40&&CLGS.has(f)?'-s':''}.webp?v=3" width="${w?Math.round(z*2.3):z}" height="${z}" alt="" style="padding:${w?0:z>40?'3px':'1px'}">`}
 function cLogo(k,fb,z=40){const u=imgU(imgKL(k));return u?`<img class="clgu" src="${u}" alt="" style="height:${z}px;max-width:${Math.round(z*2.3)}px">`:cLogoD(k,z)||fb}
 /* logo importado a partir dos atributos do botão da competição (data-c, data-d, data-uf, data-l) */
 function aLogo(at,fb,z){const g=n=>(String(at).match(new RegExp('data-'+n+'="([^"]*)"'))||[])[1],a=g('act');if(a=='flopen'||a=='euopen')return cLogo(g('l'),fb,z);if(a!='comp')return fb;const c=g('c'),uf=g('uf');return cLogo(c=='EST'&&uf?'EST:'+uf:lgK(c=='SC'?'L':c,c=='SC'?2:g('d')),fb,z)}
