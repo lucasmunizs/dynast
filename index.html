@@ -1453,9 +1453,33 @@ function vForm(p){if(!(p.nm&&p.nm.length)&&!(p.nmf&&p.nmf.length))return{n:0,avg
   if(!n1)return;const ref=b[0]+(fl?(geral(p)-70)*.0325:0);s+=s1;n+=n1;zs+=(s1/n1/10-ref)/b[1]*n1;rs+=ref*n1});
  const ms=[...M.entries()].sort((x,y)=>x[0]-y[0]).map(([k,[a,c]])=>[k,a/c/10,c]);
  if(!n)return{n:0,avg:null,m:1,ms};const avg=s/n/10,conf=Math.min(1,n/10),z=n<3?0:zs/n;return{n,avg,ref:rs/n,m:Math.exp(cl(z,-2,2)*.17*conf),ms}}
-function vMkt(p){const rm=p.rpt!=null&&p.rptx!=null?Math.exp(cl(p.rpt-p.rptx,-25,25)*.01):1;return Math.round(mvBase(p)*(p.vf||1)*vForm(p).m*rm/1e4)*1e4}
+/* ===== valor de elite: potencial de elite (jovem) e nível de elite valem no mercado mundial ===== */
+const VGL=75,VLREF=12;
+/* fator da liga/moeda: mediana da escala do clube (Botafogo ~8,7, Flamengo ~17,6, Real ~54,6) */
+function vLg(m){return cl(Math.sqrt((m||1)/VLREF),.35,2.5)}
+/* na elite a diferença entre ligas é menor (mercado mundial), mas continua */
+function vLgE(m){return Math.sqrt(vLg(m))}
+let VTM=null,VTT=0;function vTeamM(id){const n=Date.now();if(!VTM||n-VTT>3000){VTM=new Map();for(const t of S.teams)VTM.set(t.id,tVf(t));VTT=n}return VTM.get(id)}
+function vEliteW(age,P,L){const AF=age<=21?1:[.9,.8,.65,.5,.4,.3,.2][age-22]??.1;return Math.max(cl((P-84)/6,0,1)*AF*cl((L-60)/24,0,1),cl((L-86)/6,0,1)*.8)}
+function vScale(p,vf){if(!p||!p.at)return vf;let w=0;try{w=vEliteW(p.age,gpot(p),geral(p))}catch(e){return vf}if(!w)return vf;const m=(p.vft!=null&&vTeamM(p.vft))||vf;return Math.max(vf,Math.pow(vf,1-w)*Math.pow(VGL*vLgE(m),w))}
+function vMkt(p){const rm=p.rpt!=null&&p.rptx!=null?Math.exp(cl(p.rpt-p.rptx,-25,25)*.01):1;return Math.round(mvBase(p)*vScale(p,p.vf||1)*vForm(p).m*rm/1e4)*1e4}
 function val(p){const b=Math.pow(Math.max(p.ovr-38,1),2.3)*900*(p.age<23?1.5:p.age>30?.55:1)+30000;p.val=vMkt(p);p.wage=Math.round((b*.004+1500)*(p.wf||1)/1e3)*1e3;return p}
 /* atualização semanal do valor de todos os jogadores (o salário não muda aqui) */
+/* ===== escala de valor (p.vf) acompanha clube e tempo; margem de potencial de jovens de nível alto ===== */
+const VFLO=.4,VFHI=2.5;
+/* rel = fator do jogador ÷ mediana do elenco. Abaixo de 1 (subvalorizado) aproxima rápido; acima de 1 (prêmio de craque do Transfermarkt) devagar */
+function vfRel(p,m,exLo,exHi){const r0=(p.vf||1)/m,rel=Math.pow(r0,r0<1?exLo:(exHi??exLo));p.vf=m*cl(rel,VFLO,VFHI)}
+/* mudou de clube: a escala vai para a do novo clube, com metade (raiz) do prêmio individual */
+function vfMove(p,t,from,m){m=m||tVf(t)||1;if(from==='base'||!(p.vf>0))p.vf=m;else if(from&&from.ps&&from!==t){const m0=tVf(from)||1;p.vf=p.vf*m/m0}vfRel(p,m,.5,.5);p.vft=t.id}
+/* margem mínima de potencial para jovem de nível alto (geral 72+ até 23 anos) */
+function potHead(p){if(p.age>23||Math.max(p.ovr,geral(p))<72)return;const h=[7,7,6,5,4,3,2,1][cl(p.age-16,0,7)];if(p.pot<p.ovr+h)p.pot=Math.min(99,p.ovr+h+R(0,2))}
+function vfSync(){if(!S||!S.teams)return;if(!S.vfx)vfMig();for(const t of S.teams){let m=null;for(const p of t.ps){if(p.vft===t.id)continue;if(p.vft==null){if(!(p.vf>0))p.vf=m??(m=tVf(t)||1);p.vft=t.id;continue}const f=T(p.vft);vfMove(p,t,f||null,m??(m=tVf(t)||1));p.val=vMkt(p)}}}
+/* uma vez por save: mudanças de clube que já aconteceram (pelo histórico) e o desgaste do prêmio nas viradas que já passaram */
+function vfMig(){const n=Math.max(0,(S.season||2027)-2027),exL=Math.pow(.4,n),exH=Math.pow(.7,n),byN=new Map(S.teams.map(t=>[t.n,t]));
+ for(const t of S.teams){const m=tVf(t)||1;for(const p of t.ps){const tr=(p.tr||[]).filter(r=>r&&r.para&&r.para.replace(' (base)','')==t.n).pop();
+  if(tr){const de=String(tr.de||'');if(/^Base$| \(base\)$|^base/.test(de))vfMove(p,t,'base',m);else vfMove(p,t,byN.get(de)||null,m)}
+  if(n)vfRel(p,m,exL,exH);p.vft=t.id;potHead(p);p.val=vMkt(p)}}
+ S.vfx=1}
 function vTick(){if(!S.teams)return;const w=Math.floor(today().getTime()/(7*864e5));if(S.vW==w)return;S.vW=w;const mm=today().getFullYear()*12+today().getMonth();S.teams.forEach(t=>t.ps.forEach(p=>{if(p.val){p.val=vMkt(p);if(p.vh){const v=Math.round(p.val/1e5);if(!p.vp||v>p.vp[0])p.vp=[v,mm]}}}));}
 /* saves antigos: o fator de realismo é reajustado para o valor atual não mudar com a nova fórmula */
 function vMig(){const f=p=>{if(!p||!p.val)return;const nv=mvBase(p)*(p.vf||1);if(nv>0)p.vf=(p.vf||1)*p.val/nv};S.teams.forEach(t=>t.ps.forEach(f));(S.yb||[]).forEach(f)}
@@ -2428,7 +2452,7 @@ function resolveBid(x){const me=ME(),t=T(x.t),p=PO(t,x.pid),sig=`— Diretoria d
 function mailTick(){if(S&&S.fl)flTick();if(!S||S.over||S.welcome)return;try{vhTick();ttScan();mvSync()}catch(e){console.error('ficha',e)}try{aiListTick()}catch(e){}const now=today().getTime();if(S.mailT==null){S.mailT=now;return}if(now<=S.mailT)return;const days=Math.min(14,Math.max(1,Math.round((now-S.mailT)/864e5)));S.mailT=now;UI.newMail=[];try{socDay()}catch(e){}
  const due=(S.pend||[]).filter(x=>x.due<=now);S.pend=(S.pend||[]).filter(x=>x.due>now);
  try{crsTick();carTro()}catch(e){}
- try{vTick()}catch(e){}try{ctTick()}catch(e){}try{aybTick()}catch(e){console.error('base IA',e)}  if(S.jl){jlMail(due,days);if(UI.newMail.length)toast(`<b>📧 ${UI.newMail.length>1?UI.newMail.length+' novos e-mails':'Novo e-mail'}</b> · ${UI.newMail[0]}`,4200);return}
+ try{vfSync()}catch(e){console.error('vf',e)}try{vTick()}catch(e){}try{ctTick()}catch(e){}try{aybTick()}catch(e){console.error('base IA',e)}  if(S.jl){jlMail(due,days);if(UI.newMail.length)toast(`<b>📧 ${UI.newMail.length>1?UI.newMail.length+' novos e-mails':'Novo e-mail'}</b> · ${UI.newMail[0]}`,4200);return}
  try{ybTick()}catch(e){}
  ngTick();adjRun();due.forEach(x=>{if(x.type=='bid')resolveBid(x);else if(x.type=='cx')cxAnswer(x);else if(x.type=='loan')resolveLoan(x);else if(x.type=='lnb')lnResolve(x);else if(x.type=='pc')resolvePC(x);else if(x.type=='offer'){const p=PO(ME(),x.pid),t=T(x.t);if(p&&windowOpen())offerMail(p,t,x.amt,x.n)}else if(x.type=='ofc')ofResolve(x);else if(x.type=='quit'){const t=T(x.t);mailAdd({k:'offer',from:{t:t.id},subj:`${t.n} desiste da negociação`,body:`<p>Prezado ${S.mgr},</p><p>Após analisar o pedido, o <b>${t.n}</b> não vai aumentar a oferta e encerra a negociação.</p><p>— Diretoria de futebol do ${t.n}</p>`})}});
  evoDay(days);ldDay(days);fatMail();try{listTick()}catch(e){console.error('lista',e)}for(let i=0;i<days;i++){aiMarketDay();if(windowOpen()&&Math.random()<.08)incomingOffer();if(windowOpen()&&Math.random()<.012)try{ybOffer()}catch(e){console.error('base proposta',e)}if(windowOpen()&&Math.random()<.025)lnInterest();if(Math.random()<.02)cxMulta();if(windowOpen()&&(!S.astLast||Math.random()<.3))astMail();if(Math.random()<.045)playerTalk()}
@@ -3696,6 +3720,34 @@ function evPot(p,u,old){const a=p.age-1,d=ded(p);if(a>25||!u)return null;const p
  else if(a>=19&&u.s>=.5&&n!=null&&n<6.2){if(r<.3*dn){v=-1;w='nota'}}
  if(!v)return null;const g0=gpot(p);if(v>0&&g0>=96)return null;p.pot=cl(p.pot+v,p.ovr,97);const g1=gpot(p);return g1!=g0?{p,a:g0,b:g1,w}:null}
 function evStep(p,u){const m=evMul({...p,injD:0},u),a=p.age;if(a<=23)return Math.round(cl(EVP.yr*m+(Math.random()*2.4-1.2)*Math.min(1,m+.15),0,4));if(a<=29){let x=R(-1,2);if(p.ovr<p.pot){if(m>=1.2&&Math.random()<.35)x++;else if(m<.55&&Math.random()<.45)x--}else if(m<.45&&Math.random()<.35)x--;return cl(x,-2,3)}let x=-R(0,3);if(x<0&&ded(p)>=2&&Math.random()<.25)x++;return x}
+/* ===== evolução por idade (curva do futebol real) =====
+   até 21: salto rápido de técnica e físico, com treino e minutos pesando muito; 22 a 28: amadurecimento, auge entre 25 e 28;
+   29+: queda gradual de velocidade, força e resistência, compensada por leitura de jogo (decisões, posicionamento, concentração).
+   Idade da curva = a da temporada que acabou. Goleiro amadurece 2 anos depois e cai 3 anos depois; atacante cai 1 ano depois.
+   O nível caminha para o potencial: a cada ano fecha uma parte da distância, maior quanto mais perto do auge. */
+const EVK=[.24,.26,.28,.32,.36,.41,.47,.54,.62],EVD=[.3,.5,.8,1.1,1.5,1.9,2.2,2.6,3,3.4],
+ evAg=p=>p.age-(p.pos=='GOL'?2:0),evAd=p=>p.age-(p.pos=='GOL'?3:p.pos=='ATA'?1:0),
+ evSR=x=>{const f=Math.floor(x);return f+(Math.random()<x-f?1:0)};
+/* treinos durante a temporada: chance relativa por idade (0 depois do auge) e pela distância até o potencial */
+function evIA(p){if(evAd(p)>=29)return 0;const ag=evAg(p);return(ag<=21?1:ag<=24?.8:.5)*Math.min(1,(p.pot-p.ovr)/6)}
+/* como setOvr, mas o jovem cresce mais no físico e quem amadurece cresce mais na leitura de jogo */
+function setOvrA(p,t,ag){t=cl(t,33,90);if(needNK(p)){setOvr0(p,t);p.ovr=calc0(p);return}const w=W0[p.pos],gk=p.pos=='GOL',FY=gk?['ref']:['vel','res','for'],MT=gk?['pos','dec']:['dec','vis'],
+ bag=Object.keys(w).flatMap(x=>Array(Math.round(w[x]*2*(ag<=21&&FY.includes(x)?2:ag>=22&&MT.includes(x)?1.6:1))).fill(x));let n=0;while(calc(p)!=t&&n++<80){const k=pick(bag),up=calc(p)<t;p.at[k]=cl(p.at[k]+(up?1:-1),1,20);syncNK(p)}p.ovr=calc(p)}
+/* veterano: físico cai, leitura de jogo sobe; o geral final segue a curva (g1). Atacante preserva a finalização */
+function evAge(p,g1,ad){if(!p.at)return;if(needNK(p)||!DXM.has(p))syncNK(p);const gk=p.pos=='GOL',PH=gk?['vel','agi','equ','for','imu','res','ref']:['vel','res','for','agi','equ','imu'],MN=gk?['pos','dec','con','lid','sbl','fri','vis']:['dec','vis','psc','con','sbl','lid','fri'],
+ pp=cl(.3+(ad-29)*.1,.3,.9),pm=ad<=31?.3:ad<=34?.2:.1;g1=Math.max(36,g1);
+ PH.forEach(k=>{const q=k=='ref'?pp*.5:pp;if(Math.random()<q&&p.at[k]>3)bumpK(p,k,-1);if(ad>=33&&Math.random()<q-.5&&p.at[k]>3)bumpK(p,k,-1)});
+ MN.forEach(k=>{if(Math.random()<pm&&p.at[k]<20)bumpK(p,k,1)});
+ const bad=new Set();let n=0;while(geral(p)<g1&&n<3){const c=MN.filter(k=>!bad.has(k)&&p.at[k]<20).sort((x,y)=>p.at[x]-p.at[y]).slice(0,3);if(!c.length)break;const k=pick(c);if(bumpK(p,k,1))n++;else bad.add(k)}
+ if(geral(p)!=g1)fitGeral(p,g1,[...PH,...MN,...(p.pos=='ATA'?['fin']:[])]);if(geral(p)!=g1)fitGeral(p,g1,PH);p.ovr=calc(p)}
+/* virada da temporada: um passo da curva (u = minutos e notas do ano; t = clube, ou null para jogador sem clube) */
+function evYear(p,u,t){const gk=p.pos=='GOL',a0=p.age-1,ag=a0-(gk?2:0),ad=a0-(gk?3:p.pos=='ATA'?1:0),mine=!!t&&t.id==S.me,evg=p.evg||0;delete p.evg;
+ let m=evMul({...p,injD:0},u)*(mine?([.85,1,1.15][S.train??1]||1):1)*(1+(t?devB(t):0)*.2);if(p.lgi)m*=.7;
+ if(ad>=29){const f=[1.15,1,.85,.7][ded(p)]*(u&&u.s>=.6?.9:u&&u.s<.2?1.15:1);let st=evSR(Math.max(0,EVD[Math.min(ad-29,9)]*f+gauss()*.45));if(ad<=31&&m>=1.2&&Math.random()<.12)st=-1;evAge(p,geral(p)-st,ad);return}
+ const g=p.pot-p.ovr;
+ if(g>0){const k=ag<=18?.22:ag>=28?.7:EVK[ag-19],D=Math.min(g,Math.max(ag<=21?2.5:ag<=23?1.8:ag<=26?1.2:.8,g*k)*m),full=S.evoS!=null&&S.evoS<=S.season,st=Math.max(0,evSR((full?D:D*.6)-evg+gauss()*.4));if(st)setOvrA(p,Math.min(p.pot,p.ovr+st),ag);return}
+ /* no auge: quem joga bem ainda consolida um ponto; quem não joga perde ritmo */
+ const r=Math.random();if(m>=.3&&r<(ag<=24?.45:ag<=26?.38:.22)*Math.min(1,m+.2))setOvrA(p,p.ovr+1,ag);else if(m<.3&&r<.15)setOvrA(p,p.ovr-1,ag)}
 const EVW={bom:'fez uma grande temporada',min:'quase não jogou',nota:'teve notas baixas',inj:'passou muito tempo machucado'};
 function evMail(L){if(!L.length||S.jl)return;L.sort((x,y)=>(y.b-y.a)-(x.b-x.a));const as=staff().as,li=x=>`<li><b>${x.p.name}</b> · <span>${x.p.age}</span> anos · <span>potencial</span> <b>${x.a}</b> → <b style="color:var(--${x.b>x.a?'good':'bad'})">${x.b}</b> · <span>${EVW[x.w]}</span></li>`,U=L.filter(x=>x.b>x.a),D2=L.filter(x=>x.b<x.a);
  mailAdd({k:'staff',from:{st:'as'},subj:'Evolução do elenco na temporada',body:`<p>Professor,</p><p>Fechei a avaliação do ano. O potencial de alguns jogadores mudou pelo que eles fizeram na temporada.</p>${U.length?`<p><b>Subiram</b></p><ul>${U.map(li).join('')}</ul>`:''}${D2.length?`<p><b>Caíram</b></p><ul>${D2.map(li).join('')}</ul><p>Para esses, minutos em campo são o melhor remédio. Se não houver espaço aqui, um empréstimo ajuda.</p>`:''}<p>— ${as.n}, auxiliar técnico</p>`})}
@@ -3704,14 +3756,23 @@ function evoRt(p,t){if(p.age>29)return'';const u=evUse(t).get(p.id);if(!u)return
  return`<p class="pvk">Dedicação</p><p style="margin:0 0 8px">${DED[ded(p)]}</p><p class="pvk">Ritmo de evolução</p><p style="margin:0 0 8px"><b style="color:var(--${l=='Rápido'?'good':l=='Lento'?'bad':'ink'})">${l}</b>${w?` · <span class="mute">${w}</span>`:''}</p>`}
 function recover(c){S.teams.forEach(t=>{const mine=t.id==S.me,rec=mine?[24,18,13][S.train]:18,dev=(mine?[.03,.05,.075][S.train]:.05)*(1+devB(t)*.35);
   if(!mine)t.cash+=t.inc-t.ps.reduce((q,p)=>q+p.wage,0);
-  const EU=evUse(t);t.ps.forEach(p=>{if(p.inj&&!p.injD&&!p.susT&&!(c&&c.ev.some(e=>e.k=='inj'&&e.id==p.id)))p.inj--;p.form+=(6.5-p.form)*.15;if(mine&&S.train==2)p.form=cl(p.form+.1,1,10);
-   if(p.ovr<p.pot&&Math.random()<dev*EVP.gr*(p.age<=23?1.6:1)*evMul(p,EU.get(p.id))){setOvr(p,p.ovr+1);val(p);if(mine&&p.age<=21&&!S.jl)news(`O jovem ${p.name} evoluiu nos treinos (geral ${geral(p)}).`)}
-   if(p.age>31&&Math.random()<.02){setOvr(p,p.ovr-1);val(p)}})})}
+  if(S.evoS==null)S.evoS=S.season+(S.round>0?.5:0);const EU=evUse(t);t.ps.forEach(p=>{if(p.inj&&!p.injD&&!p.susT&&!(c&&c.ev.some(e=>e.k=='inj'&&e.id==p.id)))p.inj--;p.form+=(6.5-p.form)*.15;if(mine&&S.train==2)p.form=cl(p.form+.1,1,10);
+   if(p.ovr<p.pot&&Math.random()<dev*EVP.gr*evIA(p)*evMul(p,EU.get(p.id))){setOvrA(p,p.ovr+1,evAg(p));p.evg=(p.evg||0)+1;val(p);if(mine&&p.age<=21&&!S.jl)news(`O jovem ${p.name} evoluiu nos treinos (geral ${geral(p)}).`)}
+})})}
 
 /* garantia: Série A e Série B sempre com 20 clubes. Se faltar ou sobrar, completa pela classificação */
 function divFix(tbs){[0,1].forEach(d=>{const cnt=()=>S.teams.filter(t=>t.d==d).length,ord=[...tbs[0],...tbs[1],...tbs[2]].map(r=>r.id);let g=0;
  while(cnt()<20&&g++<9){const id=ord.find(i=>T(i).d==d+1);if(id==null)break;console.warn('divFix +',d,id);T(id).d=d;T(id).inc*=1.5}
  while(cnt()>20&&g++<18){const id=[...ord].reverse().find(i=>T(i).d==d&&i!=S.me);if(id==null)break;console.warn('divFix -',d,id);T(id).d=d+1;T(id).inc*=.65}})}
+/* elenco mínimo depois das aposentadorias (ver sqFill no fim da temporada): reposição vem da base de verdade */
+function sqFill(t){const mine=t.id==S.me&&!S.jl,MIN=mine?16:20,gk=()=>t.ps.filter(p=>p.pos=='GOL').length;let g=0;
+ while((t.ps.length<MIN||gk()<2)&&g++<40){const wantGK=gk()<2;
+  if(mine){const L=(S.yb||[]).filter(p=>p.age>=16&&!p.ybv&&(!wantGK||p.pos=='GOL')).sort((a,b)=>(gpot(b)+b.ovr)-(gpot(a)+a.ovr));
+   if(L.length&&t.ps.length<50){const p=L[0];ybSign(p.id);if(t.ps.includes(p)){try{mvPut(p,'base',1)}catch(e){}news(`${p.name} sobe da base para completar o elenco do ${t.n}.`);continue}}
+   if(t.ps.length>=14&&gk()>=1)break}
+  else{try{aybEnsure()}catch(e){}const B=(S.ayb&&S.ayb[t.id])||[],L=B.filter(y=>y[2]>=16&&y[11]==null&&(!wantGK||y[1]==0)).sort((a,b)=>(aybPot(b)+b[3])-(aybPot(a)+a[3]));
+   if(L.length){aybUp(t,L[0]);S.ayb[t.id]=B.filter(x=>x!==L[0]);continue}}
+  const y=mkP(wantGK?'GOL':pick(['DEF','MEI','ATA']),t.rep-8);y.vf=tVf(t);if(!mine)y.wf=tWf(t);if(t.lg)y.pn=t.cty;t.ps.push(val(y))}}
 function endSeason(){cxForce();lpForce();estTick(1);cupForce();recordChamps();try{titScan()}catch(e){}try{ttScan(1)}catch(e){console.error('títulos',e)}const tbs=[0,1,2].map(table),md=D(),pos=finPos(S.me),tg=target(),me=ME();S.lh=S.lh||{};const o2=scOn()?scOrder(S.cx.SC):null;tbs.forEach((tb,d)=>tb.forEach((x,i)=>{const l=S.lh[x.id]=S.lh[x.id]||[];if(!l.some(e=>e[0]==S.season))l.push([S.season,d,d==2&&o2?o2.indexOf(x.id)+1:i+1])}));
  const lgG=p=>(p.st?.L?.[1]||0)+(md==2?(p.st?.SC?.[1]||0):0),top=S.teams.flatMap(t=>t.ps.map(p=>({p,t}))).filter(x=>x.t.d==md).sort((a,b)=>lgG(b.p)-lgG(a.p))[0];
  if(S.po)S.po.ties.filter(t=>t.win==null).forEach(t=>{while(t.legs.length<2){const[h,a]=t.legs.length?[t.a,t.b]:[t.b,t.a];t.legs.push(apply(quick(h,a),null))}resolve(t)});
@@ -3729,10 +3790,10 @@ function endSeason(){cxForce();lpForce();estTick(1);cupForce();recordChamps();tr
   free.forEach(p=>{const px=p.pre&&p.pre.ai?T(p.pre.to):null,dest=px||(Math.random()<.2?freeDest(p,me):null);delete p.pre;delete p.ctq;delete p.ctd;if(!dest)faAdd(p,me);else{dest.ps.push(p);p.ct=S.season+R(1,3);(p.tr=p.tr||[]).push({s:S.season,dt:ymd(),de:me.n,para:dest.n,v:0,f:1})}});
   if(free.length){S.xi=fixXI(me,S.xi.map(id=>P(me,id)?id:null));news(`Fim de contrato: ${free.map(p=>p.name).join(', ')} deixaram o clube de graça.`)}}
  try{mvSync()}catch(e){console.error('mov',e)}const EVG=[];S.teams.forEach(t=>{if(t.d<3){const r=posOf(t.id),old=Math.max(0,LG(t.d).tab.length+1-r)*t.inc*.4,pf=t.d===0&&!t.lg?tvPerf(r):0;if(t.id==S.me){if(pf){t.cash+=pf;finAdd({r:'TV',tv:pf});if(!S.jl)news(`TV do Brasileirão: ${money(pf)} da parte de desempenho pelo ${r}º lugar.`)}}else t.cash+=Math.max(pf,old)}
-  const EU=evUse(t),EL=[];t.ps.forEach(p=>{const eu=EU.get(p.id);if(p.j||p.yr&&p.val>=3e7)(p.hs=p.hs||[]).push({s:S.season,c:t.n,cs:t.s,...yrTot(p)});ihEnd(p);delete p.mj;delete p.yr;p.age++;p.g=0;p.j=0;p.as=0;p.st={};p.ns=[0,0];{const eb=devB(t),extra=p.age<=25&&Math.random()<Math.min(1,Math.abs(eb))?Math.sign(eb):0;{const x=evPot(p,eu);if(x)EL.push(x)}delete p.lgi;setOvr(p,cl(p.ovr+evStep(p,eu)+extra,35,p.age<=23?p.pot+Math.max(0,extra):94))}p.pot=Math.max(p.pot,p.ovr);p.inj=0;p.injD=0;delete p.injN;p.ya={};p.sus={};p.fit=100;p.form=6;val(p)});EL.forEach(x=>{if(t.id==S.me||x.p.lo&&x.p.lo.from==S.me){x.b=gpot(x.p);if(x.b!=x.a)EVG.push(x)}});
+  const EU=evUse(t),EL=[],VFM=tVf(t)||1;t.ps.forEach(p=>{vfRel(p,VFM,.4,.7);const eu=EU.get(p.id);if(p.j||p.yr&&p.val>=3e7)(p.hs=p.hs||[]).push({s:S.season,c:t.n,cs:t.s,...yrTot(p)});ihEnd(p);delete p.mj;delete p.yr;p.age++;p.g=0;p.j=0;p.as=0;p.st={};p.ns=[0,0];{{const x=evPot(p,eu);if(x)EL.push(x)}evYear(p,eu,t);delete p.lgi}p.pot=Math.max(p.pot,p.ovr);potHead(p);p.inj=0;p.injD=0;delete p.injN;p.ya={};p.sus={};p.fit=100;p.form=6;val(p)});EL.forEach(x=>{if(t.id==S.me||x.p.lo&&x.p.lo.from==S.me){x.b=gpot(x.p);if(x.b!=x.a)EVG.push(x)}});
   /* aposentadoria: só se aposenta quem anunciou em junho (apoAnnounce, com as chances de antes: mais velho e menos importante, mais chance) */
-  t.ps.filter(p=>{if(p.apos==null||p.apos>S.season)return false;/* quem já tem transferência ou pré-contrato acertado não se aposenta antes de se apresentar */if(p.pre){delete p.apos;return false}return true}).forEach(p=>{t.ps.splice(t.ps.indexOf(p),1);const y=mkP(p.pos,t.rep-6+Math.round(devB(t)*3));y.age=R(17,19);if(Math.random()<.2)y.dd=0;potSet(y,potTgt(ybQ(t)));if(t.id!=S.me||S.jl){y.vf=tVf(t);y.wf=tWf(t)}else{y.vf=tVf(t)}if(t.lg)y.pn=t.cty;t.ps.push(val(y));if(t.id==S.me&&!S.jl){mvPut(p,'apos',0);mvPut(y,'base',1);news(`${p.name} se aposentou. A base revelou ${y.name}.`)}});
-  while(t.ps.length<20){const y=mkP(pick(['DEF','MEI','ATA']),t.rep-4);y.vf=tVf(t);if(t.lg)y.pn=t.cty;t.ps.push(val(y))}});try{faSeason()}catch(e){console.error('livres',e)}try{nameFix(1)}catch(e){}try{evMail(EVG)}catch(e){console.error('evo',e)}try{aybSeason();aybMarket()}catch(e){console.error('base IA',e)}try{aiYouth()}catch(e){}
+  t.ps.filter(p=>{if(p.apos==null||p.apos>S.season)return false;/* quem já tem transferência ou pré-contrato acertado não se aposenta antes de se apresentar */if(p.pre){delete p.apos;return false}return true}).forEach(p=>{t.ps.splice(t.ps.indexOf(p),1);/* não é mais reposto por um garoto criado na hora: a reposição vem da base (sqFill) */if(t.id==S.me&&!S.jl){mvPut(p,'apos',0);news(`${p.name} se aposentou.`)}});
+  sqFill(t)});try{faSeason()}catch(e){console.error('livres',e)}try{nameFix(1)}catch(e){}try{evMail(EVG)}catch(e){console.error('evo',e)}try{aybSeason();aybMarket()}catch(e){console.error('base IA',e)}try{aiYouth()}catch(e){}
  up[1].forEach(id=>{const t=T(id);t.d=0;t.repF=Math.max((t.repF??t.rep)+1,58);t.rep=Math.round(t.repF);t.inc*=1.6});up[2].forEach(id=>{const t=T(id);t.d=1;t.repF=Math.max((t.repF??t.rep)+.8,52);t.rep=Math.round(t.repF);t.inc*=1.5});down[0].forEach(id=>{T(id).d=1;T(id).inc*=.65});down[1].forEach(id=>{T(id).d=2;T(id).inc*=.65});divFix(tbs);
  const promoted=up.flat().includes(S.me),releg=down.flat().includes(S.me);
  news(`Sobem para a Série A: ${up[1].map(i=>T(i).n).join(', ')}. Caem para a Série B: ${down[0].map(i=>T(i).n).join(', ')}.`);
@@ -6330,8 +6391,10 @@ function aybSeason(){aybEnsure();const wk=[],mv=[];for(const id in S.ayb){const 
    Preço: valor de mercado do garoto na escala do clube vendedor; os 3 maiores potenciais da base custam mais. Só com a janela aberta. */
 const aybNat=(t)=>t&&t.cty&&t.cty!='BRA'?t.cty:'BRA';
 /* preço de garoto da base: dobra a cada 4 pontos de potencial (potencial 60 ≈ R$ 290 mil); um pouco mais com a idade (16, 17, 18+) e com o geral atual */
-function ybPrice(P,age,o){return Math.round(290000*Math.pow(2,(P-60)/4)*(1+.1*cl(age-16,0,2))*cl(1+(o-55)/50,.8,1.3)/1e4)*1e4}
-function aybVal(t,y){return ybPrice(aybPot(y),y[2],y[3])}
+function ybPrice(P,age,o,sc){const b=Math.round(290000*Math.pow(2,(P-60)/4)*(1+.1*cl(age-16,0,2))*cl(1+(o-55)/50,.8,1.3)/1e4)*1e4,w=cl((P-84)/6,0,1)*cl((o-60)/24,0,1);sc=sc||1;if(!w)return Math.round(b*vLg(sc)/1e4)*1e4;
+ /* potencial de elite: pelo menos metade do que valeria no profissional, na escala mundial */
+ const mb=mvBase({age,ovr:o,pot:o+(P-o)/1.25}),e=Math.round(mb*Math.max(sc,Math.pow(sc,1-w)*Math.pow(VGL*vLgE(sc),w))*.5/1e4)*1e4;return Math.max(Math.round(b*vLg(sc)/1e4)*1e4,e)}
+function aybVal(t,y){return ybPrice(aybPot(y),y[2],y[3],tVf(t))}
 function aybFee(t,y){const L=S.ayb[t.id]||[],top=[...L].sort((a,b)=>aybPot(b)-aybPot(a)).slice(0,3).includes(y);return Math.round(aybVal(t,y)*(top?1.25:1)/1e4)*1e4}
 function aybCan(t,y){if(y[11]!=null)return`Já vendido ao ${T(y[11])?.n||'outro clube'}; se muda aos 18 anos.`;if(y[2]<16)return'Só a partir dos 16 anos, idade do primeiro contrato.';return''}
 function aybOpen(tid,nm){const t=T(tid),y=(S.ayb[tid]||[]).find(x=>x[0]==nm);if(!t||!y)return;const why=aybCan(t,y),fee=aybFee(t,y),w=windowOpen(),full=(S.yb||[]).length>=32;
@@ -6345,7 +6408,7 @@ function aybBuy(tid,nm){const t=T(tid),L=S.ayb[tid]||[],y=L.find(x=>x[0]==nm),me
 function ybOffer(){const me=ME();if(S.jl||!S.yb||S.ybc!==S.me)return;const busy=new Set((S.mail||[]).filter(m=>m.k=='ybof'&&!m.done).map(m=>m.d.pid));
  const L=S.yb.filter(p=>p.age>=16&&!p.ybv&&!busy.has(p.id)&&gpot(p)>=72);if(!L.length)return;const p=L.sort((a,b)=>gpot(b)-gpot(a))[Math.min(L.length-1,Math.floor(Math.random()**2*L.length))];
  const mn=aybNat(me),C=S.teams.filter(t=>t.id!=S.me&&t.ps.length<45&&(aybNat(t)==mn?(t.rep||60)>=(me.rep||60)-2:(t.rep||60)>=(me.rep||60)+4));if(!C.length)return;
- const t=pick(C.sort((a,b)=>(b.rep||0)-(a.rep||0)).slice(0,12)),amt=Math.round(ybPrice(gpot(p),p.age,p.ovr)*R(90,130)/100/1e4)*1e4;if(!(amt>0)||(t.cash||0)<amt)return;
+ const t=pick(C.sort((a,b)=>(b.rep||0)-(a.rep||0)).slice(0,12)),amt=Math.round(ybPrice(gpot(p),p.age,p.ovr,tVf(me))*R(90,130)/100/1e4)*1e4;if(!(amt>0)||(t.cash||0)<amt)return;
  mailAdd({k:'ybof',from:{t:t.id},subj:`Proposta pela base: ${p.name}`,d:{pid:p.id,t:t.id,amt},body:`<p>Prezado ${S.mgr},</p><p>O <b>${t.n}</b> oferece <b>${money(amt)}</b> por <b>${p.name}</b> (${pos(p.pos)}, ${p.age} anos), da base do ${me.n}. ${aybNat(t)!=mn&&p.age<18?`O acerto vale desde já, mas pelas regras de transferência internacional o garoto só se muda para o ${t.n} quando completar 18 anos, na virada da temporada de ${S.season+18-p.age}. Até lá ele segue treinando e jogando na sua base.`:`O garoto seguiria na base do ${t.n}.`}</p><p>Aguardamos sua resposta.</p>`,acts:[['Aceitar','ybacc',1],['Recusar','ybrej']]})}
 function ybOfOp(m,op){const me=ME(),t=T(m.d.t),p=(S.yb||[]).find(x=>x.id==m.d.pid);if(op=='ybrej'){m.done='Proposta recusada';return}if(op!='ybacc')return;
  if(!p||S.ybc!==S.me){m.done='O jogador não está mais na sua base';return}if(p.ybv){m.done='O jogador já foi vendido a outro clube';return}if(!windowOpen())return msg('Janela fechada',windowMsg()+'.');
@@ -6390,7 +6453,7 @@ function ybSeason(){if(!S.yb||S.ybc!==S.me||S.jl)return;const t=ME(),out=[];S.yb
  const n=R(5,10);for(let i=0;i<n;i++)S.yb.push(ybGen(t,15));while(S.yb.length>32){const w=S.yb.filter(p=>!p.ybv).sort((a,b)=>(a.pot+a.ovr)-(b.pot+b.ovr))[0];S.yb.splice(S.yb.indexOf(w),1);out.push(w)}
  news(`Base do ${t.n}: chegam ${n} garotos de 15 anos para a nova temporada.`);if(out.length)news(`Dispensados da base (sem contrato profissional aos 19 anos): ${out.map(p=>p.name).join(', ')}.`)}
 function ybSign(id){const p=(S.yb||[]).find(x=>x.id==id),me=ME();if(!p||p.age<16)return;if(p.ybv)return msg('Jogador vendido',`${p.name} já foi vendido ao ${T(p.ybv.t)?.n||'outro clube'} e se muda aos 18 anos.`);if(me.ps.length>=50)return msg('Elenco cheio','O elenco profissional já tem 50 jogadores. Libere uma vaga antes de assinar.');
- S.yb=S.yb.filter(x=>x!==p);S.ybT=(S.ybT||[]).filter(x=>x!=id);['yb','yj','yg','yn','yo','yp','y0','yh'].forEach(k=>delete p[k]);p.ct=S.season+3;p.cs=S.season;p.form=6.5;val(p);me.ps.push(p);(p.tr=p.tr||[]).push({s:S.season,dt:ymd(),de:'Base',para:me.n,v:0});
+ S.yb=S.yb.filter(x=>x!==p);S.ybT=(S.ybT||[]).filter(x=>x!=id);['yb','yj','yg','yn','yo','yp','y0','yh'].forEach(k=>delete p[k]);p.ct=S.season+3;p.cs=S.season;p.form=6.5;p.vf=tVf(me)||1;p.vft=me.id;val(p);me.ps.push(p);(p.tr=p.tr||[]).push({s:S.season,dt:ymd(),de:'Base',para:me.n,v:0});
  news(`${p.name}, da base, assina o primeiro contrato profissional com o ${me.n} até ${p.ct}.`);UI.dlg=null}
 function ybDrop(id){const p=(S.yb||[]).find(x=>x.id==id);if(!p)return;if(p.ybv)return msg('Jogador vendido',`${p.name} já foi vendido ao ${T(p.ybv.t)?.n||'outro clube'} e se muda aos 18 anos.`);S.yb=S.yb.filter(x=>x!==p);S.ybT=(S.ybT||[]).filter(x=>x!=id);news(`${p.name} foi dispensado da base do ${ME().n}.`);UI.dlg=null}
 function ybTrack(id){S.ybT=S.ybT||[];if(S.ybT.includes(id))S.ybT=S.ybT.filter(x=>x!=id);else{if(S.ybT.length>=YBMAX)return msg('Limite do auxiliar',`O auxiliar acompanha de perto até ${YBMAX} jogadores da base. Deixe de acompanhar um deles antes.`);S.ybT.push(id)}UI.dlg=null}
@@ -6453,7 +6516,7 @@ function faTick(){if(!S.fa||!S.fa.length)return;const d=today(),now=d.getTime(),
   let pr=(g>=80?.2:g>=76?.09:g>=68?.06:.05)*win*(p.age>=36?.5:1);if(Math.random()<pr){const x=freeDest(p,{id:p.fa[0],cty:p.fa[3],x:1})||(g>=74?pick(S.teams.filter(x=>x.id!=S.me&&x.id!=p.fa[0]&&x.ps.length<40&&Math.abs(g-3-sqOf(x))<=7)):null);if(x){const ex=p.fa[1];faGo(p,x);if(!S.jl&&(g>=77||x.d===D()&&g>=geral0()))news(`<span>${p.name} (ex-${ex})</span> <span>estava sem clube e assina com o</span> ${x.n}.`);return}}
   if(wk>60&&Math.random()<.06||wk>34&&p.age>=37&&Math.random()<.05){apoSet(p);if(!S.jl&&g>=74)news(`${p.name} estava sem clube e anunciou que vai se aposentar ao fim da temporada.`)}})}
 /* virada do ano */
-function faSeason(){(S.fa||[]).slice().forEach(p=>{if(p.j||p.yr&&p.val>=3e7)(p.hs=p.hs||[]).push({s:S.season,c:p.fa[1],cs:'',...yrTot(p)});ihEnd(p);delete p.mj;delete p.yr;p.age++;p.g=0;p.j=0;p.as=0;p.st={};p.ns=[0,0];p.nt=[];setOvr(p,cl(p.ovr+(p.age<=23?R(0,1):p.age<=29?R(-1,0):-R(0,2)),35,94));p.pot=Math.max(p.pot,p.ovr);p.inj=0;p.injD=0;delete p.injN;delete p.lgi;p.ya={};p.sus={};p.fit=90;p.form=5.5;val(p);if(p.apos!=null&&p.apos<=S.season)faOut(p)});
+function faSeason(){(S.fa||[]).slice().forEach(p=>{if(p.j||p.yr&&p.val>=3e7)(p.hs=p.hs||[]).push({s:S.season,c:p.fa[1],cs:'',...yrTot(p)});ihEnd(p);delete p.mj;delete p.yr;p.age++;p.g=0;p.j=0;p.as=0;p.st={};p.ns=[0,0];p.nt=[];evYear(p,{s:.15,n:null},null);p.pot=Math.max(p.pot,p.ovr);p.inj=0;p.injD=0;delete p.injN;delete p.lgi;p.ya={};p.sus={};p.fit=90;p.form=5.5;val(p);if(p.apos!=null&&p.apos<=S.season)faOut(p)});
  if(S.fa&&S.fa.length>260){S.fa.sort((a,b)=>geral(b)-geral(a));S.fa.length=260}}
 /* resposta do jogador livre à proposta do seu clube */
 function faAnswer(x){const me=ME(),p=(S.fa||[]).find(q=>q.id==x.pid),ng=x.ng;if(!p){const f=findP(x.pid);if(f&&f.t.id!=S.me)mailAdd({k:'board',subj:`${f.p.name} assinou com outro clube`,d:{pid:x.pid,t:f.t.id},body:`<p>Prezado ${S.mgr},</p><p><b>${f.p.name}</b> não esperou a nossa proposta e assinou com o <b>${f.t.n}</b>.</p><p>— Diretoria do ${me.n}</p>`});return}
@@ -7680,15 +7743,16 @@ async function i18nLoad(lang){if(lang=='pt-BR'||!LANG_READY.includes(lang)){I18N
  catch(e){I18N.dict=null;I18N.lang='pt-BR';return false}finally{I18N.busy=0;i18nLoading(0)}}
 /* ---------- versão de teste e notas de atualização ----------
    Ao mudar GVER, quem abrir o jogo vê a janela de novidades com as notas da versão. */
-const GVER='0.9.49';/* só muda quando o jogo sobe para os testadores (release.py) */
-const GBLD=2026122803;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
+const GVER='0.9.50';/* só muda quando o jogo sobe para os testadores (release.py) */
+const GBLD=2026122804;/* número interno da compilação: cache das traduções e conferência dos saves; não aparece no jogo */
 /* ao abrir pelo link: se o navegador entregou uma cópia guardada de uma versão anterior, busca a atual na hora.
    O ?v= muda o endereço, e um endereço novo nunca vem do cache do navegador nem do servidor. */
 (function(){try{if(window.top!==window)return;const u=new URL(location.href),pv=u.searchParams.get('v');
  if(pv&&pv==GVER){u.searchParams.delete('v');history.replaceState(history.state,'',u.toString())}
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const v=j&&j.v&&String(j.v).replace(/[^\w.-]/g,'');
   if(!v||v==GVER||pv==v||(typeof S!=='undefined'&&S&&!S.welcome))return;const n=new URL(location.href);n.searchParams.set('v',v);location.replace(n.toString())}).catch(()=>{})}catch(e){}})();
-const GNOTES=[{v:'0.9.49',d:'28/12/2026',l:['Prorrogação ao vivo: na Copa Intercontinental e na Recopa, o empate no jogo que decide o confronto agora leva a partida para a prorrogação, jogada minuto a minuto, com vestiário antes, intervalo no meio e substituições, e depois para os pênaltis se o empate continuar. Antes, a prorrogação era sorteada sem ser mostrada, e o placar mudava depois do fim do jogo.']},
+const GNOTES=[{v:'0.9.50',d:'28/12/2026',l:['Valor de mercado mais coerente: depende do nível, do potencial e da idade. Jovens com potencial de elite (88 ou mais) passam a valer como os melhores do mundo, e a liga e a moeda do clube pesam no valor, então o mesmo jogador vale mais num clube europeu do que no Brasil. Jovens de nível alto sempre têm margem para crescer. Saves antigos têm os valores recalculados uma vez ao abrir.','Evolução por idade como no futebol real: os jogadores crescem mais rápido até os 21 anos, chegam ao auge por volta dos 27 e começam a cair a partir dos 29, com o físico caindo e a leitura de jogo subindo. Goleiros começam a cair três anos depois, atacantes um ano depois.','Aposentadorias não criam mais jogadores do nada: os clubes completam o elenco com garotos da própria base.']},
+ {v:'0.9.49',d:'28/12/2026',l:['Prorrogação ao vivo: na Copa Intercontinental e na Recopa, o empate no jogo que decide o confronto agora leva a partida para a prorrogação, jogada minuto a minuto, com vestiário antes, intervalo no meio e substituições, e depois para os pênaltis se o empate continuar. Antes, a prorrogação era sorteada sem ser mostrada, e o placar mudava depois do fim do jogo.']},
  {v:'0.9.48',d:'28/12/2026',l:['Categorias de base em todos os clubes: cada clube tem a própria base, com garotos de 15 a 18 anos que jogam e evoluem toda semana, de acordo com a reputação e a estrutura do clube. A ficha de qualquer time tem a aba Base, e os destaques sobem ao profissional do clube. Vale também para as carreiras salvas.','Mercado da base: você pode contratar garotos de 16 anos ou mais da base de qualquer clube, inclusive do exterior, e eles chegam na hora à sua base. Outros clubes fazem propostas pelos garotos da sua base por e-mail. Clubes estrangeiros podem comprar a partir dos 16 anos, mas o garoto só se muda quando completa 18. O preço acompanha o potencial: quanto maior, mais caro.','Jogo adiado: quando o calendário da semana não comporta o seu jogo do Brasileirão, a tela agora avisa que ele foi adiado, contra quem e para qual data, em vez de dizer que a sua divisão já tinha terminado.']},
  {v:'0.9.47',d:'28/12/2026',l:['Mercado: o interesse do jogador em vir para o seu clube agora leva em conta o nível do elenco, a reputação, a liga, a idade e a nacionalidade, e não só a divisão. Quem tem dúvidas aceita negociar, mas pede um salário maior. Vale também para as carreiras salvas.','Mercado: a recusa por falta de interesse aparece antes da proposta. O jogador não desiste mais por reputação depois que o clube dele aceitou vender.','Visual: nova logo da Copa do Brasil.']},
  {v:'0.9.46',d:'27/12/2026',l:['Partida: jogar com um a menos agora pesa mais, e cada nova expulsão deixa o time ainda mais fraco. Também se aplica às carreiras salvas.','Partida: com a quinta expulsão, o time fica com menos de sete jogadores e o jogo acaba na hora. A derrota é por três gols de diferença, ou pelo placar do momento se ele já for pior.']},
